@@ -1,0 +1,19 @@
+{
+  "name": "SleepShift HK 眠轉 — 14 晚神經降頻睡眠伴跑",
+  "short_name": "SleepShift 眠轉",
+  "description": "香港都市人睡前 4 分鐘神經降頻微應用｜60 秒睡眠亢奮快測、鏡像方案與 3AM 夜醒急救",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121311",
+  "theme_color": "#121311",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

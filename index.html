@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SleepShift HK 眠轉 — 14 晚睡前神經降頻 PWA</title>
+  <meta name="description" content="香港都市人睡前 4 分鐘神經降頻微應用：60 秒睡眠亢奮快測、鏡像個人化方案、3AM 夜醒急救與 14 晚伴跑系統。" />
+  <meta name="theme-color" content="#121311" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- BDM Dual-Track Mode Switcher & 15s Cold-DM White-Label Builder (hidden automatically when ?hidebar=1) -->
+  <aside id="bdm-bar" class="bdm-bar" aria-label="BDM 雙軌模式與白標連結生成器">
+    <div class="bdm-bar-inner">
+      <div class="bdm-bar-head">
+        <span class="bdm-label">BDM 雙軌展示台（發送俾客加 &amp;hidebar=1 即隱藏此欄）</span>
+      </div>
+      <div class="bdm-tabs">
+        <button id="tab-preset-sleepshift" class="bdm-tab is-active" data-preset="sleepshift" type="button">Track B 自有 IP (HK$238)</button>
+        <button id="tab-preset-physio" class="bdm-tab" data-preset="physio" type="button">Track A 物理治療診所 Demo</button>
+        <button id="tab-preset-tcm" class="bdm-tab" data-preset="tcm" type="button">Track A 中醫調理 Demo</button>
+        <button id="btn-toggle-builder" class="bdm-tab" type="button">⚡ 15 秒生成專屬客 Link</button>
+      </div>
+
+      <div id="builder-drawer" class="builder-drawer">
+        <div class="builder-grid builder-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="input-custom-name">目標專家 / 診所名稱</label>
+            <input id="input-custom-name" class="field-input" type="text" value="陳志明物理治療中心" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-custom-price">入門定價 (HK$)</label>
+            <input id="input-custom-price" class="field-input" type="number" value="280" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="input-custom-upsell">14 晚後抵扣之線下高價服務名稱</label>
+          <input id="input-custom-upsell" class="field-input" type="text" value="1 對 1 頸椎及自律神經深層評估" />
+        </div>
+        <div class="url-output-row">
+          <div id="url-preview" class="url-preview"></div>
+          <button id="btn-apply-custom" class="btn-secondary btn-compact" type="button">套用預覽</button>
+          <button id="btn-copy-custom-url" class="btn-primary btn-compact" type="button">複製連結</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Mobile App Shell -->
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true">
+          <img src="./icon.svg" alt="" width="24" height="24" />
+        </div>
+        <div class="brand-text">
+          <div id="brand-name" class="brand-name">SleepShift HK 眠轉</div>
+          <div id="brand-sub" class="brand-sub">香港都市人睡前 4 分鐘神經降頻系統</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-header-sos" class="icon-pill-btn" type="button">3AM 夜醒急救</button>
+      </div>
+    </header>
+
+    <main id="app-main"></main>
+  </div>
+
+  <div id="toast-banner" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./client-config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
