@@ -3,32 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SleepShift HK 眠轉 — 專科級閉眼睡眠伴跑 PWA</title>
-  <meta name="description" content="分設神經科學 CBT-I、註冊中醫子午穴位引火歸元、物理治療枕下肌鬆解三大獨立體系；蓋機純黑盲聽 4 分鐘、朝早補打卡。" />
+  <title>SleepShift HK 眠轉 — 實證臨床睡眠處方系統 (CBT-I / 中醫不寐 / 物理治療工學)</title>
+  <meta name="description" content="分設 AASM 2021 CBT-I（睡眠限制＋刺激控制）、《中醫內科學・不寐》四證辨證食療與穴位外治、物理治療枕高夾枕減壓三大臨床體系。" />
   <meta name="theme-color" content="#111311" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- BDM Dual-Track Mode Switcher & 15s Custom White-Label Link Builder -->
   <aside id="bdm-bar" class="bdm-bar" aria-label="BDM 專科系統切換與白標連結生成器">
     <div class="bdm-bar-inner">
-      <div class="bdm-label">BDM 雙軌專科切換台（發客網址附 &amp;hidebar=1 即自動隱藏此欄）</div>
+      <div class="bdm-label">BDM 雙軌實證臨床系統（發客網址附 &amp;hidebar=1 即自動隱藏此欄）</div>
       <div class="bdm-tabs">
-        <button id="tab-preset-sleepshift" class="bdm-tab is-active" data-preset="sleepshift" type="button">Track B 神經 CBT-I (HK$238)</button>
-        <button id="tab-preset-tcm" class="bdm-tab" data-preset="tcm" type="button">Track A 中醫子午穴位版</button>
-        <button id="tab-preset-physio" class="bdm-tab" data-preset="physio" type="button">Track A 物理治療頸肩版</button>
+        <button id="tab-preset-sleepshift" class="bdm-tab is-active" data-preset="sleepshift" type="button">Track B AASM CBT-I (HK$238)</button>
+        <button id="tab-preset-tcm" class="bdm-tab" data-preset="tcm" type="button">Track A 中醫《不寐》四證版</button>
+        <button id="tab-preset-physio" class="bdm-tab" data-preset="physio" type="button">Track A 物理治療枕高工學版</button>
         <button id="btn-toggle-builder" class="bdm-tab" type="button">⚡ 15 秒生成專屬客 Link</button>
       </div>
 
       <div id="builder-drawer" class="builder-drawer">
         <div class="field-group">
-          <label class="field-label" for="input-custom-modality">選擇臨床底層專業體系（會徹底切換問診、辨證軸與夜晚導引）</label>
+          <label class="field-label" for="input-custom-modality">選擇臨床底層專業體系（徹底切換 4 種分型處方、禁忌與實操）</label>
           <select id="input-custom-modality" class="field-input">
-            <option value="tcm">中醫專科：子午流注辨證 × 神門/安眠穴按揉 × 引火歸元</option>
-            <option value="physio">物理治療專科：枕下肌 PIR 微鬆解 × 360° 下肋橫膈膜</option>
-            <option value="sleepshift">睡眠神經科學專科：生理嘆息煞車 × CBT-I 認知洗牌</option>
+            <option value="tcm">中醫《不寐》專科：肝火／痰熱胃不和／心脾兩虛／心腎不交（異證異治）</option>
+            <option value="physio">物理治療專科：頸源落枕／側睡肩痺／腰背夾枕／TMJ 磨牙工學處方</option>
+            <option value="sleepshift">AASM CBT-I 專科：睡眠限制窗 SE% 計算 ＋ 20 分鐘刺激控制 ＋ 認知洗牌</option>
           </select>
         </div>
         <div class="builder-grid builder-grid-2">
@@ -54,7 +53,6 @@
     </div>
   </aside>
 
-  <!-- Main App Shell -->
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-wrap">
@@ -63,21 +61,21 @@
         </div>
         <div class="brand-text">
           <div id="brand-name" class="brand-name">SleepShift HK 眠轉</div>
-          <div id="brand-sub" class="brand-sub">香港都市人睡前 4 分鐘神經降頻系統</div>
+          <div id="brand-sub" class="brand-sub">AASM 標準多組分 CBT-I 處方系統</div>
         </div>
       </div>
-      <button id="btn-header-sos" class="icon-pill-btn" type="button">3AM 夜醒急救</button>
+      <button id="btn-header-jump" class="icon-pill-btn" type="button">直接試處方庫</button>
     </header>
 
     <main id="app-main"></main>
   </div>
 
-  <!-- Eyes-Closed #030302 Zero-Glare Blackout Curtain (Double-Tap to Exit) -->
+  <!-- #030302 Eyes-Closed Blackout Shield -->
   <div id="blackout-curtain" class="blackout-curtain is-hidden" role="dialog" aria-modal="true" aria-label="閉眼純黑熄屏保護模式">
     <div class="blackout-top" id="blackout-session-title">睡前閉眼模式已啟動</div>
     <div class="blackout-center">
       <div id="blackout-dot" class="blackout-dot"></div>
-      <div id="blackout-phase" class="blackout-phase">請反轉電話蓋低，或合埋眼聽聲就可以</div>
+      <div id="blackout-phase" class="blackout-phase">請反轉電話蓋低，或合埋眼聽聲進行</div>
       <div id="blackout-hint" class="blackout-hint">全程無需望螢幕・播完將喺 8 秒內漸弱至靜音，唔會吵醒你</div>
       <div id="blackout-timer" class="blackout-timer">04:00</div>
     </div>

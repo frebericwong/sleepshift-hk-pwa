@@ -1,4 +1,4 @@
-/* SleepShift HK v3 — Eyes-Closed Acoustic Ear-Cues, Night Surf Bed, Cantonese Voice Guidance & 8-Second Sleep Fade */
+/* SleepShift HK v4 — Non-Breathing Clinical Audio Engine (Rep Counters, Cognitive Shuffling, Stimulus Control & 8s Silent Fadeout) */
 
 (function () {
   let ctx = null;
@@ -22,10 +22,10 @@
       masterGain.connect(ctx.destination);
 
       cueGain = ctx.createGain();
-      cueGain.gain.value = 0.25;
+      cueGain.gain.value = 0.22;
       cueGain.connect(masterGain);
 
-      // Build soothing procedural night surf / brown noise buffer (4s loopable)
+      // Gentle low-pass ambient rain/surf noise bed
       const sampleRate = ctx.sampleRate;
       const length = sampleRate * 4;
       const buffer = ctx.createBuffer(1, length, sampleRate);
@@ -34,7 +34,7 @@
       for (let i = 0; i < length; i += 1) {
         const white = Math.random() * 2 - 1;
         lastOut = (lastOut + 0.02 * white) / 1.02;
-        data[i] = lastOut * 2.2;
+        data[i] = lastOut * 2.0;
       }
 
       surfNode = ctx.createBufferSource();
@@ -43,7 +43,7 @@
 
       const surfFilter = ctx.createBiquadFilter();
       surfFilter.type = 'lowpass';
-      surfFilter.frequency.value = 215;
+      surfFilter.frequency.value = 210;
 
       surfGain = ctx.createGain();
       surfGain.gain.value = 0.0001;
@@ -99,76 +99,38 @@
       const voice = pickCantoneseVoice();
       if (voice) utter.voice = voice;
       utter.lang = voice ? voice.lang : 'zh-HK';
-      utter.rate = 0.80;
-      utter.pitch = 0.92;
-      utter.volume = 0.88;
+      utter.rate = 0.84;
+      utter.pitch = 0.94;
+      utter.volume = 0.9;
       window.speechSynthesis.speak(utter);
     } catch (_err) {
-      // Safe fallback when speech synthesis is unavailable
+      // Safe fallback
     }
   }
 
-  function playTone(startFreq, endFreq, durationSec, peakVol, type) {
+  function playSoftChime(freq) {
     const c = ensureContext();
     if (!c || audioMuted || usingMp3) return;
     const now = c.currentTime;
     const osc = c.createOscillator();
-    const gain = c.createGain();
-    const filter = c.createBiquadFilter();
-
-    osc.type = type || 'sine';
-    osc.frequency.setValueAtTime(startFreq, now);
-    if (endFreq && endFreq !== startFreq) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + durationSec);
-    }
-
-    filter.type = 'lowpass';
-    filter.frequency.value = 520;
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peakVol, now + Math.min(0.45, durationSec * 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(cueGain);
-
+    const g = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq || 261.6, now);
+    osc.frequency.exponentialRampToValueAtTime((freq || 261.6) * 0.82, now + 0.35);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    osc.connect(g);
+    g.connect(cueGain);
     osc.start(now);
-    osc.stop(now + durationSec + 0.05);
-  }
-
-  function playAcupointWoodChime() {
-    const c = ensureContext();
-    if (!c || audioMuted || usingMp3) return;
-    const now = c.currentTime;
-    [0, 0.24].forEach((offset) => {
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(329.6, now + offset);
-      osc.frequency.exponentialRampToValueAtTime(220, now + offset + 0.2);
-      g.gain.setValueAtTime(0.0001, now + offset);
-      g.gain.linearRampToValueAtTime(0.16, now + offset + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
-      osc.connect(g);
-      g.connect(cueGain);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.24);
-    });
-    if (navigator.vibrate) {
-      try {
-        navigator.vibrate([25, 45, 25]);
-      } catch (_err) {
-        // Ignore vibration block
-      }
-    }
+    osc.stop(now + 0.42);
   }
 
   function startSessionAudio(audioSrc, onSourceResolved) {
     ensureContext();
     usingMp3 = false;
     if (surfGain && ctx && !audioMuted) {
-      surfGain.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5);
+      surfGain.gain.setTargetAtTime(0.09, ctx.currentTime, 0.5);
     }
     if (!audioSrc) {
       if (onSourceResolved) onSourceResolved('synth');
@@ -200,43 +162,32 @@
     }
   }
 
-  function playPhaseCue(phase, isFirstCycle, speakEveryPhase) {
+  function triggerClinicalStep(step, cueType) {
     if (audioMuted || usingMp3) return;
-    const c = ensureContext();
-    if (!c) return;
-
-    if (surfGain) {
-      const surfVol = phase.type === 'exhale' ? 0.16 : 0.08;
-      surfGain.gain.setTargetAtTime(surfVol, c.currentTime, 0.6);
+    if (cueType === 'acupoint_count' || cueType === 'physio_rep') {
+      playSoftChime(293.6);
+    } else if (cueType === 'pmr') {
+      playSoftChime(step.label.indexOf('收緊') >= 0 ? 293.6 : 196);
+    } else if (cueType === 'shuffle') {
+      playSoftChime(220);
+    } else {
+      playSoftChime(246.9);
     }
-
-    if (phase.type === 'inhale') {
-      playTone(174, 246.9, Math.min(2.6, phase.durationMs / 1000), 0.14, 'sine');
-    } else if (phase.type === 'topup') {
-      playTone(246.9, 293.6, 1.1, 0.12, 'sine');
-    } else if (phase.type === 'acupoint' || phase.type === 'hold') {
-      playAcupointWoodChime();
-    } else if (phase.type === 'exhale') {
-      playTone(233, 130.8, Math.min(3.5, phase.durationMs / 1000), 0.14, 'sine');
-    }
-
-    if (isFirstCycle || speakEveryPhase) {
-      speakCantonese(phase.voice);
-    }
+    speakCantonese(step.voice);
   }
 
   function previewSound() {
     const c = ensureContext();
     if (surfGain && c && !audioMuted) {
-      surfGain.gain.setTargetAtTime(0.11, c.currentTime, 0.2);
+      surfGain.gain.setTargetAtTime(0.09, c.currentTime, 0.2);
     }
-    playTone(174, 246.9, 1.8, 0.14, 'sine');
-    speakCantonese('音量舒適。陣間反轉電話蓋低，合埋眼聽聲呼吸就得。');
+    playSoftChime(261.6);
+    speakCantonese('音量適中。陣間反轉電話蓋低，跟住我把粵語指令做專屬動作或者聽畫面詞彙就可以。');
     window.setTimeout(() => {
       if (surfGain && ctx) {
         surfGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.6);
       }
-    }, 4200);
+    }, 4500);
   }
 
   function fadeOutToSilence(onDone) {
@@ -282,7 +233,7 @@
   window.SleepShiftAudio = {
     setOptions,
     startSessionAudio,
-    playPhaseCue,
+    triggerClinicalStep,
     previewSound,
     fadeOutToSilence,
     stopImmediate

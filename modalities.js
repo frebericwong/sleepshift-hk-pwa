@@ -1,835 +1,734 @@
-/* SleepShift HK v3 — 3 Distinct Clinical Modalities (Neuroscience CBT-I / TCM Meridian & Acupressure / Physio Biomechanics) */
+/* SleepShift HK v4 — Evidence-Based 12-Branch Clinical Prescription Engine
+   3 Specialties × 4 Distinct Subtypes = 12 Non-Generic Clinical Protocols
+   Literature Grounding:
+   - CBT-I: AASM 2021 Clinical Practice Guideline (Edinger et al.), Spielman Sleep Restriction (SE% & 5.5h safe floor), Bootzin 20-Min Stimulus Control, Beaudoin Cognitive Shuffling
+   - TCM: 《中醫內科學・不寐》四證辨證施治（肝火擾心、痰熱擾心／胃不和則臥不安、心脾兩虛、心腎不交）＋ 醫管局中醫教研中心耳穴與藥食同源原則
+   - Physio: Kim et al. (PMC8544534) Cervical Pillow Alignment, HK Orthopedic/Physio Guidelines (Supine knee-pillow, Side knee-spacer, Log-Roll, Chin-Tuck PIR, Cervical Radiculopathy Red Flags)
+*/
 
 (function () {
+  function calcClockMinusHours(wakeHHMM, hours) {
+    const parts = (wakeHHMM || '07:30').split(':').map(Number);
+    const wakeMin = (parts[0] || 7) * 60 + (parts[1] || 30);
+    const deltaMin = Math.round(hours * 60);
+    let bedMin = (wakeMin - deltaMin) % 1440;
+    if (bedMin < 0) bedMin += 1440;
+    const hh = String(Math.floor(bedMin / 60)).padStart(2, '0');
+    const mm = String(bedMin % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function formatHoursMin(hours) {
+    const h = Math.floor(hours);
+    const m = Math.round((hours - h) * 60);
+    return m === 0 ? `${h} 小時` : `${h} 小時 ${m} 分鐘`;
+  }
+
   const MODALITIES = {
+    /* =========================================================================
+       SPECIALTY 1: AASM 2021 MULTICOMPONENT CBT-I (NON-BREATHING CORE)
+       ========================================================================= */
     sleepshift: {
       id: 'sleepshift',
-      shortName: '神經科學 CBT-I 專科',
-      badge: '現代睡眠神經科學 × CBT-I 認知行為調節',
-      methodologyTitle: '點解呢套系統喺夜晚 4 分鐘見效？（非普通白噪音）',
+      shortName: 'AASM 標準 CBT-I 專科',
+      badge: '美國睡眠醫學會 AASM 2021 一線標準多組分 CBT-I 系統',
+      evidenceRefs: [
+        'Edinger JD et al., J Clin Sleep Med (2021) — AASM Behavioral & Psychological Treatments for Chronic Insomnia Guideline（強烈推薦多組分 CBT-I，明確指出單純放鬆或睡眠衛生不足以治療失眠）',
+        'Spielman AJ — Sleep Restriction Therapy (SE% = TST ÷ TIB × 100%，目標 ≥ 85%，安全下限 5.5 小時)',
+        'Bootzin RR — Stimulus Control Therapy (20 分鐘離床法則) & Beaudoin L. — Cognitive Shuffling'
+      ],
+      methodologyTitle: '為何單靠呼吸或睡眠衛生（如叫你早啲瞓）反而令失眠更差？',
       methodologyDesc:
-        '整合史丹福神經生物學 Cyclic Sighing（雙吸長呼生理嘆息）及歐洲臨床 CBT-I（失眠認知行為調節）原則，繞過過度活躍嘅前額葉思考區，直接經迷走神經將交感警戒切回副交感修復狀態。',
+        'AASM 2021 臨床指引明確指出：單純聽放鬆音頻或「睡眠衛生教育」喺隨機對照試驗中療效薄弱，真正達到長期緩解係靠「睡眠限制療法（精準壓縮躺床時間去重建睡眠驅力）＋ 刺激控制（20 分鐘未瞓即離床重建大腦對床嘅條件反射）＋ 認知重構」。',
       pillars: [
         {
-          title: '1. 生理嘆息快速煞車',
-          desc: '3.5 秒吸氣 ＋ 1.5 秒短補吸撐開肺泡，配合 6 秒長呼氣，直接降低夜間心率與皮質醇警報。'
+          title: '1. 真實數學公式：睡眠限制窗 (Sleep Restriction)',
+          desc: '如果你每晚躺喺床 8 小時但實際只瞓到 5.5 小時（睡眠效率 69%），提早上床只會令大腦喺床上學識「焦慮發呆」。系統會計出你今晚最早落床時間！'
         },
         {
-          title: '2. CBT-I 思緒泊車與認知洗牌',
-          desc: '針對深夜腦停唔到嘅港人，用非邏輯微畫面跳接打斷工作反芻，防止「越逼自己瞓越精神」。'
+          title: '2. Bootzin 20 分鐘刺激控制法則',
+          desc: '半夜醒或躺床逾 20 分鐘無睡意（唔准望鐘，憑體感煩躁判斷），必須起身去客廳微光坐低，有睡意先回床，切斷「床＝清醒掙扎」反射。'
         },
         {
-          title: '3. 蓋機盲聽 ＋ 凌晨 3 點防反彈',
-          desc: '開練即切換純黑零藍光保護幕，全程靠海浪高低提示音同粵語導引完成，播完 8 秒靜音熄機。'
+          title: '3. 按分型派發 4 套唔同非呼吸干預',
+          desc: '入睡反芻派發「Cognitive Shuffling 認知洗牌」、夜醒派發「微光離床指引」、軀體緊繃派發「Jacobsen 漸進肌力鬆弛 (PMR)」、輪班派發「末梢散熱相移」。'
         }
       ],
       workflowSteps: [
-        { step: '01', title: '睡前 10 秒準備', desc: '先看今晚釋放重點並試聽舒適音量。' },
-        { step: '02', title: '反轉蓋機盲聽 4 分鐘', desc: '一撳進入純黑熄屏保護，合埋眼聽聲呼吸。' },
-        { step: '03', title: '朝早醒後 5 秒記錄', desc: '播完自然靜音唔吵醒你；第二朝先補打卡。' }
-      ],
-      curriculumPhases: [
-        {
-          phase: '第 1–4 晚｜神經煞車與急性減壓',
-          goal: '截斷交感神經亢奮，建立 4 分鐘入睡條件反射',
-          nights: [
-            'N1 落閘：雙吸長呼生理嘆息基礎',
-            'N2 鬆骹：卸除下巴牙骹與肩頸暗力',
-            'N3 熄機：思緒泊車 ＋ 認知洗牌',
-            'N4 降溫：視覺掃描與掌心溫熱暗示'
-          ]
-        },
-        {
-          phase: '第 5–9 晚｜重整認知與防夜醒',
-          goal: '處理凌晨 2–4 點易醒焦慮，減少半夜睇鐘刺激',
-          nights: [
-            'N5 破除「唔夠瞓恐懼」心理慣性',
-            'N6 腹部橫膈膜微節律同步',
-            'N7 凌晨醒覺 4-7-8 無縫再入睡演練',
-            'N8 感官抽離：遠離電話通知餘韻',
-            'N9 深度 NSDR（非睡眠深度修復）練習'
-          ]
-        },
-        {
-          phase: '第 10–14 晚｜生理時鐘鞏固與自主睡眠',
-          goal: '固化副交感神經主導節奏，轉化為長期穩定睡眠力',
-          nights: [
-            'N10 黃昏光線與咖啡因節律微調',
-            'N11 無聲內化：減少依賴提示音呼吸',
-            'N12 高壓加班後 3 分鐘極速落閘',
-            'N13 全身沉降綜合導引',
-            'N14 畢業鞏固與睡眠韌性檢視'
-          ]
-        }
-      ],
-      faqs: [
-        {
-          q: '夜晚好眼瞓，仲要唔要望住個手機螢幕做？',
-          a: '完全唔使！呢套系統專為真實睡眠設計：你只需要喺開練前睇 10 秒試好音量，撳開始後畫面會喺 3 秒內變成 98% 純黑防誤觸保護幕。你可以反轉電話蓋喺枕頭邊，全程合埋眼靠柔和升降音頻同廣東話語音導引就得，播完會喺 8 秒內漸弱至靜音。'
-        },
-        {
-          q: '同普通 YouTube 白噪音、Calm App 有咩分別？',
-          a: '傳統冥想 App 全英文又長達 20–30 分鐘，往往越聽越清醒；我哋將時間壓縮至最符合生理學煞車反應嘅 4 分鐘，結合你嘅測評痛點作針對性導引，無廣告、唔彈窗。'
-        }
-      ],
-      axes: [
-        { key: 'sympathetic', label: '交感神經亢奮負荷' },
-        { key: 'rumination', label: '前額葉思緒反芻度' },
-        { key: 'circadian', label: '晝夜節律斷層度' }
+        { step: '01', title: '黃昏清倉＋計睡眠窗', desc: '下午停咖啡因，睡前 3 小時清走公事雜念，未到「處方鐘數」嚴禁上床。' },
+        { step: '02', title: '蓋機純黑對應干預', desc: '按你分型聽認知洗牌／肌肉收放或 20 分鐘離床指引（無須做呼吸）。' },
+        { step: '03', title: '朝早寫日記動態調窗', desc: '輸入昨晚實睡與躺床時間，SE ≥ 85% 自動擴大睡眠窗 15 分鐘。' }
       ],
       questions: [
         {
-          id: 'pattern',
-          kicker: '臨床問診 1 / 4・斷層型態',
-          title: '最近最困擾你嘅睡眠斷層屬於邊一種？',
-          whyAsk: '分辨「入睡潛伏期延長」定「睡眠維持困難」，決定今晚係先做呼吸降心率，定係認知洗牌切斷半夜思緒。',
+          id: 'cbti_subtype',
+          type: 'choice',
+          kicker: 'CBT-I 分型問診 1 / 4・失眠主型態（決定核心處方）',
+          title: '你現時最核心嘅睡眠問題屬於邊一種？',
+          whyAsk: 'AASM 臨床上「入睡潛伏期延長 (SOL > 45m)」、「夜醒維持困難 (WASO > 30m)」與「相移型」所用之行為處方完全唔同。',
           options: [
             {
-              label: '攤落床個腦仲轉緊，超過 45 分鐘都入唔到睡',
-              mirrorTag: '入睡超過 45 分鐘、個腦停唔到',
-              scores: { sympathetic: 24, rumination: 32, circadian: 16 }
+              label: '入睡困難反芻型：攤落床超過 45 分鐘、個腦自動開會停唔到',
+              subtypeId: 'cbti_rumination',
+              mirrorTag: '入睡潛伏期過長 ＋ 前額葉認知反芻'
             },
             {
-              label: '凌晨 2–4 點無故醒咗，心口翳住眼光光到天光',
-              mirrorTag: '凌晨 2–4 點無故驚醒難再入睡',
-              scores: { sympathetic: 34, rumination: 22, circadian: 20 }
+              label: '睡眠維持中斷型：瞓著咗但半夜 2–4 點醒咗，醒後逾 30 分鐘瞓唔返',
+              subtypeId: 'cbti_maintenance',
+              mirrorTag: '睡眠維持中斷 (WASO) ＋ 床鋪焦慮條件反射'
             },
             {
-              label: '明明瞓夠 7 個鐘，起身依然肩頸硬、頭重兼腦霧',
-              mirrorTag: '淺睡多夢、起身肩頸繃硬兼腦霧',
-              scores: { sympathetic: 26, rumination: 18, circadian: 26 }
+              label: '高躺床低效率淺睡型：早早上床瞓足 8–9 粒鐘但全晚發夢似無瞓過',
+              subtypeId: 'cbti_efficiency',
+              mirrorTag: '過度躺床導致睡眠碎片化 ＋ 軀體警覺殘留'
             },
             {
-              label: '輪班／經常 OT 夜收工，生理時鐘完全錯亂',
-              mirrorTag: 'OT 輪班導致生理時鐘失調',
-              scores: { sympathetic: 22, rumination: 18, circadian: 36 }
+              label: '輪班／遲睡相移型：凌晨 2–3 點先真正眼瞓，朝早又要極早爬起身',
+              subtypeId: 'cbti_delayed',
+              mirrorTag: '晝夜節律相移後延 (Delayed Sleep Phase)'
             }
           ]
         },
         {
-          id: 'trigger',
-          kicker: '臨床問診 2 / 4・神經觸發源',
-          title: '臨瞓前通常係咩令你個交感神經落唔到閘？',
-          whyAsk: '高藍光、皮質醇反芻與咖啡因半衰期對自主神經系統影響截然不同，會決定專屬鏡像方案重點。',
-          options: [
-            {
-              label: '睡前忍唔住碌手機／睇 Threads 報復性熬夜',
-              mirrorTag: '睡前藍光及多巴胺過度刺激',
-              scores: { sympathetic: 14, rumination: 18, circadian: 24 }
-            },
-            {
-              label: '一攤平就自動重播聽日啲公事同未覆嘅 Message',
-              mirrorTag: '躺平後前額葉重播工作壓力',
-              scores: { sympathetic: 18, rumination: 30, circadian: 10 }
-            },
-            {
-              label: '日頭靠齋啡／濃茶頂住，夜晚神經仲處於亢奮狀態',
-              mirrorTag: '腺苷受體被遮蔽、神經難落閘',
-              scores: { sympathetic: 20, rumination: 12, circadian: 22 }
-            },
-            {
-              label: '周圍一靜落嚟就覺察到心跳明顯或呼吸偏淺',
-              mirrorTag: '靜止時出現心率偏高警覺訊號',
-              scores: { sympathetic: 28, rumination: 18, circadian: 12 }
-            }
-          ]
+          id: 'cbti_baseline',
+          type: 'cbti_math',
+          kicker: 'CBT-I 基線計算 2 / 4・睡眠效率與處方睡眠窗',
+          title: '請填寫你過去一星期嘅真實平均睡眠時間（即場計 SE% 處方）',
+          whyAsk: '臨床公式：睡眠效率 SE% = (實際睡著時數 ÷ 總躺床時數) × 100%。低於 85% 必須透過縮短躺床時間重建「腺苷睡眠驅力」。'
         },
         {
-          id: 'failed',
-          kicker: '臨床問診 3 / 4・過往盲點',
-          title: '之前有冇試過以下方法但覺得無用？',
-          whyAsk: '避免重複你已經失效嘅被動助眠方式，直接切換為物理性副交感引導。',
+          id: 'cbti_trap',
+          type: 'choice',
+          kicker: 'CBT-I 行為陷阱 3 / 4・維持因素',
+          title: '你平時最常做以下邊個「自以為幫到瞓覺」嘅動作？',
+          whyAsk: '好多人以為早啲上床休息或賴床補眠有益，臨床上呢兩樣正正係維持慢性失眠嘅頭號元兇。',
           options: [
             {
-              label: '食過褪黑激素／助眠保健品，越食越無感或第二朝頭重',
-              mirrorText: '好多港人食褪黑激素無效，係因為你唔缺睡眠荷爾蒙，而係交感神經仲處於「緊急警戒」狀態。',
-              scores: { sympathetic: 18, rumination: 10, circadian: 14 }
+              label: '明明唔眼瞓都晚上 10–11 點早早上床碌手機「等睡意」',
+              mirrorTrap: '未眼瞓先上床會直接訓練大腦把床視為「清醒娛樂區」，削弱睡眠驅力。'
             },
             {
-              label: '聽過歐美冥想 App／白噪音，結果英文聽唔明兼越聽越清醒',
-              mirrorText: '大腦處於高頻焦慮時，被動聽 20 分鐘外語反而令前額葉更活躍；你需要係 4 分鐘主動式雙吸長呼生理煞車。',
-              scores: { sympathetic: 12, rumination: 20, circadian: 10 }
+              label: '半夜醒咗望見電話顯示幾點，跟住硬攤喺床計仲有幾耐天光',
+              mirrorTrap: '夜間睇鐘與硬躺掙扎會令交感神經即時飆升，令原本 5 分鐘清醒變成 2 小時失眠。'
             },
             {
-              label: '逼自己合埋眼數綿羊，越睇鐘就越心急驚聽日無精神',
-              mirrorText: '「逼自己快啲瞓」會即時觸發腎上腺素反彈；我哋今次用無時間壓力嘅蓋機盲聽法繞過大腦抗拒。',
-              scores: { sympathetic: 20, rumination: 22, circadian: 12 }
+              label: '尋晚瞓得差，第二日放假賴床補眠到中午或傍晚小睡 1 小時',
+              mirrorTrap: '日間補眠或賴床會預先消耗當晚腺苷睡意，直接搞垮第二晚入睡能力。'
+            },
+            {
+              label: '擔心「今晚再瞓唔夠聽日開會就實死」，越緊張越逼自己合眼',
+              mirrorTrap: '「災難化睡眠念頭」會製造表現焦慮（Sleep Effort），需要黃昏預先重構。'
             }
           ]
         }
       ],
-      checks: [
-        '攤平喺床時，有冇發現自己無意識縮起膊頭或咬緊牙關？',
-        '明明極度眼瞓，但個胸口或胃部好似有嚿嘢頂住唔識完全鬆開？',
-        '臨瞓前一望見電話鐘顯示已經凌晨 1 點幾，心跳就會即刻快咗少少？'
+      redFlags: [
+        '伴隨嚴重鼻鼾、枕邊人察覺呼吸突然停頓或憋醒（須排除阻塞性睡眠窒息症 OSA）',
+        '雙腳靜止或夜晚出現蟻咬、針刺或極度想郁動感（須評估不寧腿綜合症 RLS）',
+        '現正長期服用處方安眠藥（如 Zopiclone / Zolpidem / 苯二氮平類，切勿自行突然停藥）',
+        '日間開會或揸車時會突然控制唔住「瞬間恰著」（須求醫排除發作性睡病等）'
       ],
-      diagnose(answers) {
-        const q0 = this.questions[0].options[answers.q0 ?? 0];
-        const q1 = this.questions[1].options[answers.q1 ?? 0];
-        const q2 = this.questions[2].options[answers.q2 ?? 0];
-        const checkSum = answers.checks.reduce((s, v) => s + v * 6, 0);
-
-        const symp = Math.min(95, Math.max(48, q0.scores.sympathetic + q1.scores.sympathetic + q2.scores.sympathetic + Math.round(checkSum * 0.6)));
-        const rum = Math.min(96, Math.max(45, q0.scores.rumination + q1.scores.rumination + q2.scores.rumination + Math.round(checkSum * 0.35)));
-        const circ = Math.min(94, Math.max(42, q0.scores.circadian + q1.scores.circadian + q2.scores.circadian + Math.round(checkSum * 0.25)));
-        const total = Math.round((symp * 0.42 + rum * 0.35 + circ * 0.23));
-
-        let syndromeName = '交感神經延遲落閘型';
-        if (answers.q0 === 1) syndromeName = '皮質醇夜醒警戒型（凌晨斷層）';
-        else if (rum >= symp && rum >= 72) syndromeName = '前額葉高頻反芻型（腦轉唔停）';
-        else if (circ >= 74) syndromeName = '晝夜節律錯位型（淺睡修復不足）';
-
-        return {
-          totalScore: total,
-          badgeText: total >= 76 ? '偏高警戒・急需煞車' : '中度亢奮・神經易受干擾',
-          syndromeName,
-          mirrorTitle: `專為改善「${q0.mirrorTag}」及「${q1.mirrorTag}」設計嘅 14 晚閉眼神經降頻方案`,
-          mirrorWhyFailed: q2.mirrorText,
-          daytimeTip: '臨床建議：日間下午 2 時後停止攝取咖啡因，睡前 30 分鐘轉暗室內燈光配合 4 分鐘閉眼呼吸。',
-          axisScores: [
-            { label: this.axes[0].label, value: symp },
-            { label: this.axes[1].label, value: rum },
-            { label: this.axes[2].label, value: circ }
+      subtypes: {
+        cbti_rumination: {
+          id: 'cbti_rumination',
+          shortLabel: '① 入睡反芻型',
+          name: '入睡潛伏期延長・認知反芻型 (SOL > 45m)',
+          coreIntervention: '黃昏煩惱清倉 (19:00) ＋ 睡前認知洗牌 (Cognitive Shuffling) ＋ 嚴格延後上床',
+          whyNotBreathing: '單靠數呼吸時，你個大腦邏輯區仲得閒繼續諗聽日公事；因此改用「認知洗牌」強佔大腦視覺皮層，同時配合黃昏紙筆泊車。',
+          bedtimeChecklist: [
+            '晚飯後 19:00 前喺客廳寫低聽日 3 件最煩嘅事＋下一步動作，寫完合上簿（唔准帶入睡房）。',
+            '未到處方「最早落床時間」前就算攰都唔好上床，喺暗燈客廳睇紙本書。',
+            '上床後用 7 秒認知洗牌語音（純畫面想像），禁止推演邏輯或復盤今日對話。'
           ],
-          valueAnchors: [
-            { label: '私家臨床失眠 CBT-I 評估', cost: 'HK$1,500–$2,200 / 節', note: '需親身預約排期' },
-            { label: '外國英文冥想訂閱 App', cost: 'HK$550+ / 年', note: '全英文・需盯著螢幕選曲' },
-            { label: '本系統 14 晚廣東話閉眼方案', cost: '一次投入', note: '蓋機聽聲・播完自動靜音' }
-          ]
-        };
-      },
-      prepSteps: [
-        '上下排大牙微微分開 2 毫米，舌尖輕放於口腔底部，放鬆牙骹。',
-        '先撳下面「🔊 試聽 5 秒聲景」調較到枕頭邊剛好聽清嘅柔和音量。',
-        '撳開始後有 3 秒時間將電話反轉蓋低（或留喺純黑保護幕），合埋眼聽聲呼吸。'
-      ],
-      prepSvg: `
-        <svg viewBox="0 0 320 130" width="100%" height="130" role="img" aria-label="睡前反轉電話閉眼放鬆示意圖">
-          <rect x="8" y="8" width="304" height="114" rx="12" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
-          <rect x="34" y="46" width="84" height="44" rx="10" fill="none" stroke="#D47A49" stroke-width="2"/>
-          <line x1="48" y1="68" x2="104" y2="68" stroke="#D47A49" stroke-width="1.5" stroke-dasharray="3 3"/>
-          <text x="76" y="108" fill="currentColor" font-size="12" text-anchor="middle">1. 電話反轉蓋低</text>
-          <path d="M168 62 C180 44, 210 44, 222 62" fill="none" stroke="#68967E" stroke-width="2"/>
-          <path d="M174 72 C186 80, 204 80, 216 72" fill="none" stroke="#68967E" stroke-width="2"/>
-          <circle cx="195" cy="64" r="24" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-          <text x="195" y="108" fill="currentColor" font-size="12" text-anchor="middle">2. 合眼鬆開牙骹</text>
-          <path d="M254 56 Q272 44 272 68 Q272 92 254 80" fill="none" stroke="#D47A49" stroke-width="2"/>
-          <path d="M266 48 Q288 32 288 68 Q288 104 266 88" fill="none" stroke="#D47A49" stroke-width="1.5" opacity="0.65"/>
-          <text x="270" y="108" fill="currentColor" font-size="12" text-anchor="middle">3. 聽聲引導</text>
-        </svg>
-      `,
-      sessions: [
-        {
-          id: 'day1',
-          shortLabel: 'N1 落閘嘆息',
-          title: '第 1 晚｜落閘：雙吸長呼生理嘆息基礎',
-          audioSrc: './audio/day-01.mp3',
-          durationSec: 240,
-          summary: '專為神經系統未落閘設計：雙吸氣撐開肺泡、慢長呼 6 秒壓低心率，全程閉眼聽提示音。',
-          phases: [
-            { type: 'inhale', durationMs: 3500, label: '鼻深吸七分', voice: '用鼻慢慢深吸氣，吸到七分滿' },
-            { type: 'topup', durationMs: 1500, label: '短促補吸一口', voice: '再用鼻短促補吸一啖氣' },
-            { type: 'exhale', durationMs: 6000, label: '慢長呼放低膊頭', voice: '用口似吹熄蠟燭咁慢慢長呼氣，兩邊膊頭跌落床褥' }
+          daytimeRules: [
+            '早晨醒後 30 分鐘內接觸戶外自然光 15–20 分鐘，設定 16 小時後褪黑激素定時釋放。',
+            '嚴守咖啡因截斷時間（你起床後 8 小時後，即約下午 15:00 後零咖啡濃茶）。'
+          ],
+          audioSession: {
+            title: '睡前「認知洗牌 Cognitive Shuffling」非呼吸盲聽導引',
+            durationSec: 240,
+            cueType: 'shuffle',
+            summary: '每 7 秒粵語報出一個毫無關聯嘅日常靜態畫面，佔用大腦工作記憶切斷公事思考（無須控制呼吸）。',
+            steps: [
+              { durationMs: 7000, label: '茶餐廳凍檸茶杯面凝結嘅水珠', voice: '茶餐廳玻璃杯外面，一粒粒凍檸茶嘅水珠' },
+              { durationMs: 7000, label: '天星小輪靠岸木跳板嘅水波', voice: '天星小輪埋岸時，防撞黑膠上面嘅慢動作水波' },
+              { durationMs: 7000, label: '舊書店木書架淡淡紙張氣味', voice: '落雨天舊書店入面，一排排舊紙張同木架' },
+              { durationMs: 7000, label: '陽台晾曬乾爽嘅白色棉質恤衫', voice: '太陽底下晾喺陽台，俾微風輕吹嘅白色恤衫' },
+              { durationMs: 7000, label: '街角士多玻璃瓶入面嘅波子汽水', voice: '傳統士多冰櫃入面，玻璃樽彈珠汽水向上升嘅細氣泡' },
+              { durationMs: 7000, label: '山頂清晨霧氣穿過樹葉嘅微光', voice: '清晨大霧穿過樹梢，慢動作飄過嘅水霧' },
+              { durationMs: 7000, label: '木工檯上一疊啱啱刨好嘅木屑', voice: '木工檯面上捲曲起嚟、帶住松木香氣嘅薄木屑' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜建立睡眠債與清倉習慣', nights: ['N1 執行處方落床時間 ＋ 黃昏寫完煩惱紙', 'N2 實戰認知洗牌 (Cognitive Shuffling)', 'N3 清理睡房內所有時鐘與藍光充電燈', 'N4 練習「20 分鐘未瞓即離床」第一晚'] },
+            { phase: 'Week 2｜鞏固 SE ≥ 85% 並逐步擴窗', nights: ['N5–N7 朝早寫日記計 SE%，戒除日間補眠', 'N8 識別並反駁「瞓少兩粒鐘聽日會死」災難念頭', 'N9–N11 如 SE ≥ 85% 將落床時間提早 15 分鐘', 'N12–N14 確立長期穩定睡眠窗與防復發守則'] }
           ]
         },
-        {
-          id: 'day2',
-          shortLabel: 'N2 鬆骹卸甲',
-          title: '第 2 晚｜鬆骹：卸除下巴牙骹與肩頸暗力',
-          audioSrc: './audio/day-02.mp3',
-          durationSec: 240,
-          summary: '解除日間累積於牙骹、舌頭與肩頸嘅隱形肌肉盔甲，喚醒深沉睡意。',
-          phases: [
-            { type: 'inhale', durationMs: 3500, label: '吸氣微覺察肩頸', voice: '鼻吸氣，覺察兩邊膊頭同大牙' },
-            { type: 'topup', durationMs: 1500, label: '補吸微縮蓄力', voice: '輕輕補吸一口' },
-            { type: 'exhale', durationMs: 6500, label: '牙骹鬆開長呼沉降', voice: '長呼氣，上下排牙齒微開兩毫米，成塊背脊沉入床褥' }
+        cbti_maintenance: {
+          id: 'cbti_maintenance',
+          shortLabel: '② 半夜醒 WASO 型',
+          name: '睡眠維持中斷・半夜易醒型 (WASO > 30m)',
+          coreIntervention: 'Bootzin 20 分鐘刺激控制離床法 ＋ 嚴禁睇鐘 ＋ 睡眠限制濃縮深度睡眠',
+          whyNotBreathing: '半夜醒咗硬攤喺床度「靠呼吸逼自己瞓返」，反而教識大腦「床＝凌晨焦慮戰場」。臨床黃金標準係縮短總躺床時間（提升睡眠連續性）＋ 超過 20 分鐘清醒即無壓力離床。',
+          bedtimeChecklist: [
+            '睡前把手機擺出伸手摸唔到嘅距離（完全遮蓋時鐘顯示，半夜醒覺嚴禁睇幾點）。',
+            '半夜醒後感覺清醒且開始煩躁（體感約 20 分鐘），即披上外套去客廳暗燈梳化坐低。',
+            '喺客廳微光睇枯燥紙本書（唔准開電話或食宵夜），直到眼皮重到撐唔住先回睡房。'
+          ],
+          daytimeRules: [
+            '無論昨晚半夜醒咗幾多次，今朝依然準時於固定起床時間落床拉開窗簾。',
+            '晚上飲水量集中於睡前 2 小時前完成，減少夜尿打斷深睡週期。'
+          ],
+          audioSession: {
+            title: '凌晨醒覺 20 分鐘「無壓力離床刺激控制」語音導引',
+            durationSec: 180,
+            cueType: 'stimulus',
+            summary: '當半夜醒咗唔知點算：唔好睇鐘，聽住呢段 3 分鐘指引平靜判斷留床定離床。',
+            steps: [
+              { durationMs: 12000, label: '第一步：立即停止望時間同計數', voice: '你啱啱醒咗，但千祈唔好望電話幾點。仲有幾耐天光係無意義嘅數字，只會刺激腎上腺素。' },
+              { durationMs: 15000, label: '第二步：檢視身體有冇開始煩躁掙扎', voice: '靜靜攤住觀察 5 分鐘。如果你感覺仲係好眼瞓好重，繼續留喺床交俾張床托住。' },
+              { durationMs: 15000, label: '第三步：體感逾 20 分鐘清醒即果斷離床', voice: '如果已經開始眼光光甚至覺得忟憎，請即刻起身披衫去客廳開一盞最暗嘅座檯燈。' },
+              { durationMs: 15000, label: '第四步：微光閱讀等「睡意海浪」返嚟', voice: '坐喺客廳睇幾頁悶書或者疊衫，唔准玩電話。等眼皮再次重到合埋，先至返入房瞓，呢個叫重建條件反射。' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜濃縮睡眠驅力消除碎片醒覺', nights: ['N1–N2 嚴格執行最小安全睡眠窗（消除過長躺床）', 'N3 睡房零時鐘計劃（遮蓋電話與鬧鐘面）', 'N4 客廳「微光離床角」預先佈置好薄氈與悶書'] },
+            { phase: 'Week 2｜重建連續深睡週期', nights: ['N5–N7 半夜醒覺不掙扎離床實戰', 'N8–N10 檢視 WASO 總清醒分鐘數下跌趨勢', 'N11–N14 睡眠效率 ≥ 85% 後每週穩步加回 15 分鐘'] }
           ]
         },
-        {
-          id: 'day3',
-          shortLabel: 'N3 熄機洗牌',
-          title: '第 3 晚｜熄機：截斷重播公事與認知洗牌',
-          audioSrc: './audio/day-03.mp3',
-          durationSec: 240,
-          summary: '將聽日待辦事項泊入抽屜，跟住隨機生活靜態畫面切斷大腦邏輯鏈。',
-          phases: [
-            { type: 'inhale', durationMs: 3500, label: '鼻吸將雜念泊車', voice: '深吸一口氣，將聽日啲公事鎖入抽屜' },
-            { type: 'topup', durationMs: 1500, label: '短補吸清空', voice: '短補吸一口' },
-            { type: 'exhale', durationMs: 6500, label: '長呼轉換日常畫面', voice: '長呼氣，想像茶餐廳凍檸茶杯外面嘅水珠，慢慢放軟' }
+        cbti_efficiency: {
+          id: 'cbti_efficiency',
+          shortLabel: '③ 低效淺睡型',
+          name: '過度躺床・高碎片低效率型 (SE < 75%)',
+          coreIntervention: '即時砍減過度躺床時數 ＋ Jacobsen 漸進式肌肉收緊—放軟掃描 (PMR)',
+          whyNotBreathing: '你唔係瞓唔夠時間，而係把「5.5 小時嘅睡眠攤薄喺 9 小時裡面」，令深層慢波睡眠消失。同時軀體隱性緊張令你成晚停留喺 N1/N2 淺睡期。',
+          bedtimeChecklist: [
+            '即刻停用「今晚攰就晚上 10 點去攤喺床」習慣，嚴格等到處方延後鐘數先上床。',
+            '只有睡覺先可以上床（嚴禁喺床上睇劇、用 Laptop 覆 Email 或食零食）。',
+            '上床後執行 Jacobsen 漸進肌力鬆弛 (PMR)：逐組肌肉收緊 4 秒 ➔ 徹底卸力 8 秒。'
+          ],
+          daytimeRules: [
+            '日間午睡嚴格禁止（如極度疲倦最多於 14:00 前設鬧鐘小睡 15 分鐘）。',
+            '傍晚 18:00 前做 20 分鐘輕量快步走，增加核心體溫升降幅度促進深睡。'
+          ],
+          audioSession: {
+            title: 'Jacobsen 漸進式肌肉收緊—放軟掃描 (PMR｜非呼吸練習)',
+            durationSec: 240,
+            cueType: 'pmr',
+            summary: '系統性由腳趾到肩面「主動微用力收緊 4 秒 ➔ 徹底放軟 8 秒」，解除淺睡肌電殘留。',
+            steps: [
+              { durationMs: 5000, label: '腳掌與腳趾向下捲曲收緊 5 秒', voice: '保持自然呼吸，將兩隻腳趾輕輕向下捲曲用力，感受到小腿輕微拉緊' },
+              { durationMs: 9000, label: '徹底放軟雙腿沉入床褥 9 秒', voice: '即刻放晒力！感受腳掌同小腿變暖變重，對比啱啱緊同而家鬆嘅分別' },
+              { durationMs: 5000, label: '臀部與大腿微微夾緊 5 秒', voice: '雙腿大腿同臀部微微夾緊用力 5 秒，上身唔好跟住用力' },
+              { durationMs: 9000, label: '完全卸力放軟下半身 9 秒', voice: '徹底放開！成對大腿重甸甸貼實張床' },
+              { durationMs: 5000, label: '雙手握拳連帶前臂微收緊 5 秒', voice: '雙手輕輕握拳 5 秒，感受前臂肌肉收縮' },
+              { durationMs: 9000, label: '張開手指軟淋淋放落床單 9 秒', voice: '鬆開雙拳，手指自然微曲放軟' },
+              { durationMs: 5000, label: '雙肩向耳仔縮高 5 秒', voice: '兩邊膊頭輕輕向上縮高少少，維持 5 秒' },
+              { durationMs: 9000, label: '徹底跌落床褥鬆開面頰 9 秒', voice: '一下子跌晒落嚟！順便鬆開眉心同上下排牙齒' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜去蕪存菁，把淺睡濃縮成深睡', nights: ['N1–N3 砍減多餘躺床時間至實睡時數', 'N4 實行床鋪功能單一化（不躺床滑手機）'] },
+            { phase: 'Week 2｜深化慢波睡眠比例', nights: ['N5–N8 Jacobsen PMR 軀體肌電釋放訓練', 'N9–N14 追蹤朝早清醒度，SE > 88% 方逐步加時'] }
           ]
         },
-        {
-          id: 'sos',
-          shortLabel: '🚨 3AM 急救',
-          title: '凌晨 3 點夜醒急救：不睇鐘 4-7-8 煞車',
-          audioSrc: './audio/sos-3am.mp3',
-          durationSec: 180,
-          summary: '千祈唔好望電話幾點！跟住柔和海浪聲做 5 組 4-7-8，令心跳自然降速再入睡。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '鼻輕吸 4 秒', voice: '唔好睇鐘，用鼻輕吸 4 秒' },
-            { type: 'hold', durationMs: 7000, label: '輕靜停頓 7 秒', voice: '輕輕停頓 7 秒，容許心跳慢半拍' },
-            { type: 'exhale', durationMs: 8000, label: '無聲慢吐 8 秒', voice: '無聲慢慢吐氣 8 秒，交俾張床承托你' }
+        cbti_delayed: {
+          id: 'cbti_delayed',
+          shortLabel: '④ 遲睡相移型',
+          name: '晝夜節律後延／輪班錯位型 (Delayed Phase)',
+          coreIntervention: '起床時刻 30 分鐘內強光錨定 ＋ 睡前 90 分鐘熱水澡散熱降溫法',
+          whyNotBreathing: '你個生理時鐘比香港標準時間慢咗 2–3 小時，凌晨 12 點體內褪黑激素根本未分泌，呢個時候喺床上數呼吸只會越數越沮喪！必須靠「光線＋核心體溫」把生理時鐘撥前。',
+          bedtimeChecklist: [
+            '處方落床前 90 分鐘先沖一個 40°C 熱水涼（或浸腳），出浴室後室溫較涼令核心體溫急速下降，誘發生理睡意。',
+            '睡前 2 小時配戴防藍光眼鏡或全屋轉用 < 30 勒克斯暖黃低矮座檯燈。',
+            '以「每 2 日提早 15 分鐘」嘅漸進節奏把生理時鐘撥早，切忌一次過提早 3 小時硬瞓。'
+          ],
+          daytimeRules: [
+            '最關鍵一步：朝早鬧鐘一響，無論幾眼瞓即刻去窗邊或落街食早餐曬戶外陽光 20 分鐘（室內燈光亮度唔夠）。',
+            '朝早 1 小時內食含蛋白質早餐，向肝臟與腸道發出「日間開始」生理訊號。'
+          ],
+          audioSession: {
+            title: '收工／遲睡降核心體溫與感官落閘導引',
+            durationSec: 210,
+            cueType: 'winddown',
+            summary: '配合沖涼後手腳散熱降溫窗口，進行由外而內嘅視覺與聽覺感官撤離（不強迫呼吸）。',
+            steps: [
+              { durationMs: 14000, label: '確認手腳微暖正協助核心體溫下降', voice: '你沖完熱水涼或者浸完腳之後，血液流去手掌同腳板幫身體散熱，大腦溫度正準備進入夜間睡眠狀態。' },
+              { durationMs: 14000, label: '關閉所有頭頂白光，進入感官低刺激區', voice: '反轉電話蓋低。聽住屋企冷氣機或者夜雨嘅低沉聲響，唔使刻意去捉摸任何想法。' },
+              { durationMs: 14000, label: '視線喺黑暗中放鬆眼肌對焦', voice: '雖然合埋眼，感受眼球背後嘅肌肉由日間睇螢幕嘅對焦狀態，慢慢鬆開向兩邊散落嚟。' },
+              { durationMs: 14000, label: '容許身體跟隨自然節律逐吋重落去', voice: '今日比前日已經提早咗少少，唔使求完美，交俾生理時鐘自己接手。' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜朝早光線錨定撥快生理鐘', nights: ['N1–N3 固定起床＋戶外晨光 20 分鐘（核心關鍵）', 'N4–N7 睡前 90 分鐘熱浴降核溫＋夜燈減藍光'] },
+            { phase: 'Week 2｜每兩日漸進前移 15 分鐘', nights: ['N8–N11 穩定提早落床 30–45 分鐘', 'N12–N14 週末維持 ±30 分鐘起床差距防社交時差'] }
           ]
         }
-      ]
+      }
     },
 
-    /* =======================================================================
-       MODALITY 2: HONG KONG TCM SPECIALIST (中醫專科：子午流注 × 經絡穴位 × 引火歸元)
-       ======================================================================= */
+    /* =========================================================================
+       SPECIALTY 2: TCM《中醫內科學・不寐》FOUR DISTINCT SYNDROMES (OPPOSITE RULES!)
+       ========================================================================= */
     tcm: {
       id: 'tcm',
-      shortName: '中醫經絡穴位專科',
-      badge: '香港註冊中醫養生 × 子午流注辨證 × 經絡引火歸元',
-      methodologyTitle: '中醫點睇失眠？點解唔可以照抄西式急促呼吸？',
+      shortName: '中醫《不寐》四證辨證專科',
+      badge: '《中醫內科學・不寐》四證辨證 × 經絡外治穴位 × 食療禁忌',
+      evidenceRefs: [
+        '《中醫內科學・不寐》辨證論治標準分型（肝火擾心證、痰熱擾心／胃不和則臥不安證、心脾兩虛證、心腎不交證）',
+        '香港醫管局中醫教研中心外治養生與耳穴（神門、心、肝、脾、腎、皮質下）臨床原則'
+      ],
+      methodologyTitle: '中醫唔同證型食療同做法完全相反！亂補會越補越失眠',
       methodologyDesc:
-        '中醫講求「陽入於陰則寐」——夜瞓難眠或丑時易醒，多因「心神浮越、肝氣鬱結或上熱下寒（虛火浮於頭面、下元寒涼）」。本系統絕非西式雙吸氣，而係先於睡前 10 秒找準「神門・內關・安眠穴」，再蓋機閉眼進行「引火歸元」丹田細吸緩呼導引。',
+        '《中醫內科學》明確將「不寐」分為虛實兩大類、四個主證：例如「肝火擾心」要清肝瀉火推太衝穴（嚴禁飲桂圓紅棗茶！）；而「心脾兩虛」正好相反要補益心脾飲桂圓紅棗（嚴禁飲苦寒廿四味！）；「胃不和則臥不安」則要摩腹消導配右側臥。',
       pillars: [
         {
-          title: '1. 子午流注時辰辨證',
-          desc: '按你最常難入睡或驚醒嘅時辰（亥子時膽經／丑時肝經／寅時肺經），評估心肝脾腎氣血歸藏卡點。'
+          title: '1. 四診合參分清虛實寒熱',
+          desc: '絕不一套方案走天涯：嚴格問清醒覺時辰、口苦咽乾／胃脹噯氣／心悸神疲／上熱下寒手足心熱。'
         },
         {
-          title: '2. 睡前穴位點按安神',
-          desc: '開練前 10 秒依圖摸準手腕「神門穴」、前臂「內關穴」及耳後「安眠穴」，合眼時配節奏輕揉。'
+          title: '2. 實操外治穴位報數（非呼吸計時）',
+          desc: '分別配對「太衝推瀉 60 下」、「中脘摩腹 50 圈＋豐隆穴」、「神門旋補＋三陰交」、或「勞宮搓湧泉 100 下至發熱」。'
         },
         {
-          title: '3. 丹田吐納「引火歸元」',
-          desc: '改用中醫養生「細長入丹田 ➔ 輕揉穴位 ➔ 撮口引氣下行至腳底湧泉穴」，降頭面浮熱、溫煦下肢。'
+          title: '3. 專屬藥食同源茶飲 ＋ 相反禁忌',
+          desc: '直接列明對應體質之日常茶飲配伍、泡腳水溫（38°C vs 40°C 加生薑）及絕對唔可以亂飲嘅地雷。'
         }
       ],
       workflowSteps: [
-        { step: '01', title: '10 秒摸準今晚穴位', desc: '對照手腕「神門」或耳後「安眠穴」圖解擺好拇指。' },
-        { step: '02', title: '蓋機閉眼按揉引火', desc: '反轉電話聽木魚輕叩聲節奏，吸降丹田、呼氣引至腳底。' },
-        { step: '03', title: '朝早補錄睡眠與口乾', desc: '系統漸弱靜音唔整醒你；朝早記錄醒後神清度及回診抵扣。' }
-      ],
-      curriculumPhases: [
-        {
-          phase: '第 1–4 晚｜安神定志・通絡開穴',
-          goal: '學識摸準神門、內關、安眠三穴，引散日間心神躁熱',
-          nights: [
-            'N1 安神：神門穴輕揉 ＋ 細吸沉丹田',
-            'N2 寬胸：內關穴推按解心口翳悶',
-            'N3 寧腦：耳後安眠穴溫揉散頭脹',
-            'N4 下行：意念引虛火降入足底湧泉穴'
-          ]
-        },
-        {
-          phase: '第 5–9 晚｜疏肝解鬱・和胃安眠',
-          goal: '針對「丑時 1–3 點易醒」及「胃不和則臥不安」調整氣機',
-          nights: [
-            'N5 丑時護肝：兩脅放鬆長呼「噓」字氣',
-            'N6 和胃降濁：掌心順時針輕摩中脘穴',
-            'N7 丑寅時夜醒急救：神門歸元法演練',
-            'N8 心腎相交：掌心勞宮搓熱暖足心概念',
-            'N9 陰陽調和：少思寡慾靜坐臥導引'
-          ]
-        },
-        {
-          phase: '第 10–14 晚｜交通心腎・固本培元',
-          goal: '穩定子時前入睡節律，並配合線下中醫辨證固本',
-          nights: [
-            'N10 戒除「上熱下寒」睡前足暖護法',
-            'N11 閉目內觀：無聲勻細呼吸養心陰',
-            'N12 應酬夜歸脾胃負擔輕導引',
-            'N13 三穴聯動綜合引火歸元',
-            'N14 14 晚體質變化總結 ＋ 診所把脈券解鎖'
-          ]
-        }
-      ],
-      faqs: [
-        {
-          q: '中醫講究個人體質，呢套系統點樣做到唔係千篇一律？',
-          a: '第一關「子午流注及中醫問診」會區分你屬於肝鬱化火（凌晨 1–3 點醒）、心脾兩虛定係上熱下寒。結果頁除咗生成對應養生分型外，亦會顯示對應經絡穴位圖與日間食療建議，並於 14 晚後無縫接駁診所註冊中醫師把脈辨證（可全額抵扣診金）。'
-        },
-        {
-          q: '合埋眼做點知幾時按穴、幾時呼氣？',
-          a: '唔使望螢幕！開練前睇 10 秒穴位位置圖把手指放好，反轉蓋低電話後，耳邊會傳來溫潤嘅「雙叩木魚提示音 ＋ 溫柔廣東話提示」，播完自動 8 秒淡出靜音，唔會響鬧鐘吵醒你。'
-        }
-      ],
-      axes: [
-        { key: 'heartFire', label: '心神浮越指數' },
-        { key: 'liverQi', label: '肝氣鬱結指數' },
-        { key: 'yinYang', label: '上熱下寒氣機失衡度' }
+        { step: '01', title: '日間茶飲＋避開禁忌', desc: '按證型揀啱菊花決明茶定桂圓紅棗茶，唔再亂飲涼茶。' },
+        { step: '02', title: '睡前外治穴位／摩腹', desc: '看圖找準穴位，跟蓋機語音報數做推按或擦湧泉（非呼吸）。' },
+        { step: '03', title: '朝早補錄口乾／胃脹', desc: '追蹤舌象與眠質變化，滿 14 晚接駁診所註冊中醫把脈。' }
       ],
       questions: [
         {
-          id: 'meridian_hour',
-          kicker: '中醫四診 1 / 4・子午流注時辰',
-          title: '按子午流注時辰，你最常出現難入睡或驚醒係邊個時段？',
-          whyAsk: '中醫認為十二經脈氣血按時辰流注不同臟腑，醒覺時段直接反映氣血受阻之經絡。',
+          id: 'tcm_syndrome',
+          type: 'choice',
+          kicker: '中醫辨證 1 / 4・核心證候群（決定對應證型處方）',
+          title: '以下邊一組身體症狀最貼近你現時嘅失眠表現？',
+          whyAsk: '此題直接區分《中醫內科學》「肝火、痰熱胃不和、心脾兩虛、心腎不交」四大核心證型，配對完全唔同嘅穴位與食療。',
           options: [
             {
-              label: '亥時至子時（22:00–01:00｜三焦及膽經）輾轉難入睡',
-              mirrorTag: '亥子時陽氣未潛藏、輾轉難眠',
-              scores: { heartFire: 32, liverQi: 22, yinYang: 18 }
+              label: '急躁易怒、胸脅脹悶、口苦咽乾、凌晨 1–3 點（丑時）多夢驚醒',
+              subtypeId: 'tcm_liver_fire',
+              mirrorTag: '肝鬱化火・肝火擾心（實火證）'
             },
             {
-              label: '丑時（01:00–03:00｜肝經當令）無故驚醒、多夢紛紜',
-              mirrorTag: '丑時肝經氣血未歸、易醒多夢',
-              scores: { heartFire: 24, liverQi: 36, yinYang: 18 }
+              label: '常食宵夜或胃口唔順、睡前胃脹噯氣、頭重胸悶痰多、翻來覆去（胃不和則臥不安）',
+              subtypeId: 'tcm_stomach_phlegm',
+              mirrorTag: '食滯痰熱・胃不和則臥不安（痰熱證）'
             },
             {
-              label: '寅時（03:00–05:00｜肺經當令）早醒眼光光兼覺得氣短',
-              mirrorTag: '寅時早醒、宗氣肅降不足',
-              scores: { heartFire: 22, liverQi: 20, yinYang: 32 }
+              label: '思慮過度、多夢易醒、心悸健忘、面色偏淡白、日間神疲乏力易大便溏',
+              subtypeId: 'tcm_heart_spleen',
+              mirrorTag: '心脾兩虛・氣血不足（虛證）'
             },
             {
-              label: '成晚瞓極都似醒非醒，夢多到似打咗成晚工咁攰',
-              mirrorTag: '心脾耗傷、徹夜多夢淺眠',
-              scores: { heartFire: 28, liverQi: 24, yinYang: 26 }
+              label: '熬夜耗神、頭面或手腳心煩熱（五心煩熱）但對腳冰凍、腰痠耳鳴口乾',
+              subtypeId: 'tcm_heart_kidney',
+              mirrorTag: '心腎不交・陰虛火旺（上熱下寒證）'
             }
           ]
         },
         {
-          id: 'constitution',
-          kicker: '中醫四診 2 / 4・寒熱與臟腑象',
-          title: '你平日夜晚或者睡前最接近邊種身體表現？',
-          whyAsk: '區分「實火鬱熱」、「脾胃失和」定係「心腎不交（上熱下寒）」，避免錯誤養生方向。',
+          id: 'tcm_hour',
+          type: 'choice',
+          kicker: '中醫辨證 2 / 4・子午流注醒覺時辰',
+          title: '你通常喺邊個時辰最難睡或無故醒覺？',
+          whyAsk: '經氣按時辰流注十二經脈，結合主證更能確認病位屬心、肝、脾胃定腎。',
           options: [
-            {
-              label: '心煩急躁、口乾苦、易生痱滋（偏向心肝火旺）',
-              mirrorTag: '心煩口乾、虛火浮於上焦',
-              scores: { heartFire: 30, liverQi: 24, yinYang: 14 }
-            },
-            {
-              label: '胸口翳悶成日想嘆大氣、兩側肩肋緊（偏向肝氣鬱結）',
-              mirrorTag: '胸脅脹悶、氣機鬱滯不舒',
-              scores: { heartFire: 18, liverQi: 34, yinYang: 14 }
-            },
-            {
-              label: '思慮多、食少許宵夜就胃脹滯（俗稱「胃不和則臥不安」）',
-              mirrorTag: '脾胃運化滯緩、胃氣上逆擾神',
-              scores: { heartFire: 22, liverQi: 20, yinYang: 24 }
-            },
-            {
-              label: '個頭或面熱、但對腳凍冰冰兼夜晚易出微汗（上熱下寒）',
-              mirrorTag: '上熱下寒、心腎未能相交',
-              scores: { heartFire: 24, liverQi: 14, yinYang: 34 }
-            }
+            { label: '亥子時（22:00–01:00｜三焦及膽經）入睡困難，精神亢奮' },
+            { label: '丑時（01:00–03:00｜肝經當令）突然醒覺，心煩多夢' },
+            { label: '寅時（03:00–05:00｜肺經當令）早醒難再眠，覺得胸悶或氣短' },
+            { label: '徹夜淺睡頻醒，睡醒依然疲倦似未曾休息' }
           ]
         },
         {
-          id: 'depletion',
-          kicker: '中醫四診 3 / 4・過往調理盲點',
-          title: '之前用過以下邊種助眠方法但依然瞓得唔安穩？',
-          whyAsk: '不少港人胡亂飲涼茶或食安眠保健品，反而進一步傷及脾陽或令虛火更浮。',
+          id: 'tcm_mistake',
+          type: 'choice',
+          kicker: '中醫辨證 3 / 4・調補或寒涼誤區',
+          title: '過去有冇試過自行飲用以下養生飲品反而瞓得仲差？',
+          whyAsk: '臨床常見「熱底飲桂圓紅棗生痱滋」或「寒底飲涼茶半夜頻尿」，必須先排雷。',
           options: [
             {
-              label: '飲過坊間涼茶或廿四味想「下火」，結果越飲越寒兼半夜頻尿',
-              mirrorText: '多數都市人屬於「上熱下寒」之虛火，並非實熱；苦寒涼茶反而傷脾陽，應改用穴位按揉與引火歸元吐納。',
-              scores: { heartFire: 14, liverQi: 10, yinYang: 22 }
+              label: '飲過廿四味／夏枯草／寒涼龜苓膏想清熱，結果半夜頻尿手腳更凍',
+              mirrorTrap: '正氣受寒易傷脾腎陽氣，虛火反而更難引歸下焦。'
             },
             {
-              label: '食褪黑激素或西式保健丸，初頭有效但過兩星期又彈返轉頭',
-              mirrorText: '外源保健品只係短暫壓制訊號，無解開日間積壓嘅肝氣鬱結；每晚睡前開通神門與內關穴先係治本節奏。',
-              scores: { heartFire: 16, liverQi: 18, yinYang: 12 }
+              label: '飲過桂圓紅棗茶／花膠／溫燥補品，結果喉嚨痛生痱滋仲難入睡',
+              mirrorTrap: '體內有肝火或痰濕積滯時胡亂溫補，無異於火上加油。'
             },
             {
-              label: '聽純音樂或數呼吸，反而覺得心口越靜越翳悶頂住',
-              mirrorText: '氣鬱型人士靜臥唔郁反而覺察到胸膈氣滯，所以我們必須先用拇指輕揉「內關穴」寬胸理氣再行引導。',
-              scores: { heartFire: 14, liverQi: 22, yinYang: 10 }
+              label: '食完大量消滯茶或宵夜飲凍檸檬茶／奶蓋，夜晚個胃頂住頂足成晚',
+              mirrorTrap: '生冷甜膩傷脾助濕生痰，直接導致「胃不和則臥不安」。'
+            },
+            {
+              label: '淨係買過褪黑激素或助眠糖，完全無針對體質寒熱調理',
+              mirrorTrap: '未分清虛實寒熱，外源保健品難以令陽氣自然潛藏入陰。'
             }
           ]
         }
       ],
-      checks: [
-        '睡前攤喺床時，手心或腳底有冇明顯覺得偏熱（五心煩熱）或者腳趾冰涼？',
-        '夜晚靜落嚟時，有冇覺得條頸兩側、胸口正中好似有啖氣頂住上唔落？',
-        '朝早起身後口苦、口乾，或者舌邊望落有輕微齒痕／紅點？'
+      redFlags: [
+        '失眠伴隨明顯胸痛壓迫感、呼吸困難或夜間喘息憋醒（須立即西醫急症／專科排查）',
+        '持續超過 1 個月體重無故暴跌、嚴重盜汗或情緒極度低落（須盡快求醫診治）',
+        '正在服用中藥或西藥抗凝血藥／鎮靜藥者，任何食療茶飲或調藥前必先諮詢註冊醫師'
       ],
-      diagnose(answers) {
-        const q0 = this.questions[0].options[answers.q0 ?? 0];
-        const q1 = this.questions[1].options[answers.q1 ?? 0];
-        const q2 = this.questions[2].options[answers.q2 ?? 0];
-        const checkSum = answers.checks.reduce((s, v) => s + v * 6, 0);
+      subtypes: {
+        tcm_liver_fire: {
+          id: 'tcm_liver_fire',
+          shortLabel: '① 肝火擾心證',
+          name: '肝鬱化火・肝火擾心證（實證・宜疏肝清瀉）',
+          coreIntervention: '推瀉足背太衝穴 60 下 ＋ 行間穴 ＋ 清肝花茶 ＋ 嚴禁溫燥補品',
+          whyNotBreathing: '肝火旺屬於「實熱鬱結」，唔係安靜數呼吸就散到；必須配合經絡「瀉法」推按肝經原穴「太衝穴」疏泄鬱熱。',
+          acupointGuide: '睡前坐喺床邊，用拇指指腹由足背第一、二蹠骨交會凹陷「太衝穴」向腳趾縫「行間穴」方向單向推按，左右腳各推瀉 60 下（微痠脹感為度）。',
+          teaFormula: '【日常茶飲參考】杭菊花 5g ＋ 炒決明子 10g ＋ 合歡花 5g，沸水焗 10 分鐘（日間或晚飯前飲，脾胃虛寒易肚瀉者減決明子）。',
+          contraindication: '⛔ 嚴格禁忌：絕不可飲桂圓紅棗茶、薑茶、人參或羊肉補湯！以免助長肝火令心煩更甚。',
+          footbathAndEar: '足浴：38–39°C 微溫水浸至腳踝 10 分鐘即可（水溫忌過熱出大汗傷陰）；線下中醫耳穴選穴：耳神門、肝、膽、皮質下。',
+          prepSvg: `<svg viewBox="0 0 320 128" width="100%" height="128"><rect x="6" y="6" width="308" height="116" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><path d="M58 102 C54 64, 62 34, 84 26 C106 20, 126 38, 128 70 L124 102" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2"/><path d="M74 34 L74 62 M94 32 L94 64" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/><circle cx="84" cy="64" r="5.5" fill="#D47A49"/><circle cx="84" cy="40" r="4.5" fill="#68967E"/><path d="M84 60 L84 44" stroke="#D47A49" stroke-width="2"/><text x="196" y="42" fill="#D47A49" font-size="12" font-weight="bold">太衝穴 ➔ 行間穴（單向推瀉）</text><text x="196" y="62" fill="currentColor" font-size="12">大腳趾與二趾骨縫凹陷</text><text x="196" y="84" fill="#68967E" font-size="12">由上往下向趾縫推 60 下</text></svg>`,
+          audioSession: {
+            title: '肝火擾心外治：太衝穴推瀉 ＋ 兩脅鬆解報數引導',
+            durationSec: 240,
+            cueType: 'acupoint_count',
+            summary: '睡前 4 分鐘專注足背太衝向行間推瀉清肝熱，聽木魚節奏報數（毋須控制呼吸）。',
+            steps: [
+              { durationMs: 12000, label: '定位：摸準左腳背第 1–2 趾骨縫「太衝穴」', voice: '先坐喺床邊屈起左腳，用右手拇指摸準大腳趾同二趾中間骨縫盡頭嘅太衝穴' },
+              { durationMs: 25000, label: '左腳太衝向趾縫推瀉 1–30 下', voice: '由上向腳趾縫方向單向推落去，唔好來回擦，跟住木魚節奏做 30 下' },
+              { durationMs: 25000, label: '左腳太衝推瀉 31–60 下（感覺微痠熱）', voice: '繼續穩定向下推瀉，感覺穴位微痠就啱，幫肝氣順住向下疏泄' },
+              { durationMs: 12000, label: '換右腳背太衝穴定位', voice: '放低左腳，換右手或左手拇指搵右腳太衝穴準備' },
+              { durationMs: 25000, label: '右腳太衝向趾縫推瀉 1–30 下', voice: '同樣由上向趾縫單向推瀉 30 下，鬆開兩邊脅肋同緊鎖嘅眉心' },
+              { durationMs: 25000, label: '右腳太衝推瀉 31–60 下，之後平躺蓋被', voice: '推完呢最後 30 下，抹乾雙手反轉電話躺低休息，唔使再理節奏' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜疏肝泄熱・通暢氣機', nights: ['N1–N3 晚晚太衝推瀉各 60 下 ＋ 飲菊花決明子茶', 'N4 亥時前熄電腦停工減肝火來源'] },
+            { phase: 'Week 2｜平肝潛陽・鞏固丑時安睡', nights: ['N5–N9 微溫 38°C 足浴 10 分鐘防虛火上浮', 'N10–N14 檢視口苦與丑時驚醒減少，接駁診所把脈／耳穴'] }
+          ]
+        },
 
-        const heart = Math.min(95, Math.max(46, q0.scores.heartFire + q1.scores.heartFire + q2.scores.heartFire + Math.round(checkSum * 0.55)));
-        const liver = Math.min(96, Math.max(46, q0.scores.liverQi + q1.scores.liverQi + q2.scores.liverQi + Math.round(checkSum * 0.4)));
-        const yinyang = Math.min(94, Math.max(44, q0.scores.yinYang + q1.scores.yinYang + q2.scores.yinYang + Math.round(checkSum * 0.5)));
-        const total = Math.round(heart * 0.36 + liver * 0.34 + yinyang * 0.30);
+        tcm_stomach_phlegm: {
+          id: 'tcm_stomach_phlegm',
+          shortLabel: '② 痰熱胃不和證',
+          name: '痰熱擾心・胃不和則臥不安證（實證・宜消導化痰）',
+          coreIntervention: '睡前 1 小時摩腹 50 圈 ＋ 按揉小腿豐隆穴 ＋ 右側臥位 ＋ 嚴禁宵夜',
+          whyNotBreathing: '《黃帝內經》明言「胃不和則臥不安」。胃入面仲頂住未消化嘅宵夜或痰濕，躺平做呼吸只會覺得反胃頂心頂肺！先要消導和胃兼改右側臥。',
+          acupointGuide: '① 掌心疊放於肚臍上四寸「中脘穴」，順時針緩慢摩腹 50 圈助胃排空；② 按揉小腿外側正中（外踝尖上 8 寸、脛骨旁開兩指）「豐隆穴」化痰要穴，每邊各 2 分鐘。',
+          teaFormula: '【日常茶飲參考】新會陳皮 5g ＋ 雲茯苓 10g ＋ 炒麥芽 10g（或炒山楂 5g），煲 15 分鐘於晚飯後溫服消食化濁。',
+          contraindication: '⛔ 嚴格戒律：睡前 3.5 小時嚴禁進食固體宵夜、甜品、凍飲及奶製品！入睡姿勢必採「右側臥微曲膝」（胃幽門在右，助食糜順利排空）。',
+          footbathAndEar: '睡前宜行 10 分鐘室溫散步方上床；線下中醫耳穴選穴：脾、胃、神門、三焦、皮質下。',
+          prepSvg: `<svg viewBox="0 0 320 128" width="100%" height="128"><rect x="6" y="6" width="308" height="116" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><ellipse cx="78" cy="64" rx="34" ry="44" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/><circle cx="78" cy="48" r="5" fill="#D47A49"/><circle cx="78" cy="76" r="3.5" fill="currentColor" opacity="0.5"/><path d="M62 48 A16 16 0 1 1 68 62" fill="none" stroke="#D47A49" stroke-width="1.8"/><text x="78" y="116" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">中脘順時針摩腹50圈</text><line x1="196" y1="24" x2="196" y2="100" stroke="currentColor" stroke-opacity="0.45" stroke-width="4"/><circle cx="212" cy="62" r="5.5" fill="#68967E"/><text x="236" y="54" fill="#68967E" font-size="12" font-weight="bold">豐隆穴(化痰要穴)</text><text x="236" y="72" fill="currentColor" font-size="12">小腿外側正中肉厚處</text><text x="236" y="92" fill="currentColor" font-size="12">入睡必採：右側臥微屈膝</text></svg>`,
+          audioSession: {
+            title: '和胃安神外治：中脘順時針摩腹 50 圈 ＋ 豐隆穴報數',
+            durationSec: 210,
+            cueType: 'acupoint_count',
+            summary: '適合晚收工食飽或胃脹失眠：先摩腹順胃氣，再點按化痰要穴豐隆穴，最後右側臥入睡。',
+            steps: [
+              { durationMs: 12000, label: '準備：仰臥曲膝，雙掌疊放肚臍上四寸「中脘穴」', voice: '先仰臥曲起雙膝放鬆肚皮，兩隻手掌搓暖疊放喺心口對落肚臍對上嘅中脘穴' },
+              { durationMs: 35000, label: '順時針輕摩上腹 1–25 圈（助胃氣下行）', voice: '沿順時針方向（左肋落肚臍上右肋）打大圈輕摩 25 圈，動作慢而穩，聽住木魚每圈一拍' },
+              { durationMs: 35000, label: '順時針摩腹 26–50 圈，感覺肚腹溫熱咕嚕', voice: '繼續摩多 25 圈，如果聽到肚有輕微水聲或者想打嗝，代表胃氣開始順暢下行' },
+              { durationMs: 12000, label: '起身輕按小腿外側正中「豐隆穴」', voice: '用手指按住小腿外側膝頭同腳眼正中間肌肉最豐厚處嘅豐隆穴' },
+              { durationMs: 30000, label: '左右小腿豐隆穴各按揉 30 下', voice: '雙手同時按揉兩邊小腿豐隆穴 30 下，化散胸脘痰濁阻滯' },
+              { durationMs: 18000, label: '轉向「右側臥位・雙膝微曲」準備入睡', voice: '完成後轉身向右側瞓，微曲雙膝承托住肚腹，胃腑自然順暢排空，安心入睡' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜截斷宵夜＋消導積滯', nights: ['N1–N3 嚴守睡前 3.5 小時斷固體食物 ＋ 摩腹 50 圈', 'N4 改用陳皮茯苓麥芽茶替換凍甜飲'] },
+            { phase: 'Week 2｜化痰寧心・穩固胃腸節律', nights: ['N5–N9 持續右側臥與豐隆／足三里外治', 'N10–N14 檢視晨起口膩與多夢改善，接駁診所健脾化痰調理'] }
+          ]
+        },
 
-        let syndromeName = '肝鬱氣滯・虛火上擾型';
-        if (answers.q1 === 3 || yinyang >= Math.max(heart, liver)) {
-          syndromeName = '心腎不交・上熱下寒型（陽未入陰）';
-        } else if (answers.q1 === 2) {
-          syndromeName = '心脾兩虛・胃氣不和型';
-        } else if (answers.q0 === 1) {
-          syndromeName = '丑時肝火擾神型（氣血未歸肝經）';
+        tcm_heart_spleen: {
+          id: 'tcm_heart_spleen',
+          shortLabel: '③ 心脾兩虛證',
+          name: '心脾兩虛・氣血不足證（虛證・宜補益養血）',
+          coreIntervention: '神門＋三陰交旋揉補法 ＋ 桂圓紅棗蓮子養血茶 ＋ 生薑溫足浴 ＋ 嚴禁涼茶',
+          whyNotBreathing: '心脾兩虛係「血不養心、神無所歸」，患者本身氣血不足易心悸易醒，切忌做大幅度耗氣深呼吸或飲涼茶瀉火！必須溫養氣血。',
+          acupointGuide: '① 腕橫紋小指側「神門穴」溫和順時針輕揉補法各 2 分鐘；② 內腳眼直上四指（三寸）脛骨後緣「三陰交穴」＋ 膝下「足三里」按揉補益脾血。',
+          teaFormula: '【日常食療參考】桂圓肉 8g ＋ 去核紅棗 3 枚 ＋ 去芯蓮子 10g ＋ 百合 8g 溫水煲 20 分鐘（下午茶或晚飯後溫飲養心脾，感冒發燒停服）。',
+          contraindication: '⛔ 嚴格禁忌：嚴禁飲廿四味、夏枯草、苦丁茶、生冷沙律或空腹濃綠茶！以免更傷脾陽令氣血生化不足。',
+          footbathAndEar: '足浴：40°C 溫水加入拍扁生薑 3 片浸腳 12–15 分鐘，微暖即止（忌大汗）；線下中醫耳穴選穴：心、脾、神門、皮質下。',
+          prepSvg: `<svg viewBox="0 0 320 128" width="100%" height="128"><rect x="6" y="6" width="308" height="116" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><path d="M26 48 L110 44 L134 34 L138 72 L110 76 L26 80" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/><circle cx="108" cy="70" r="5" fill="#D47A49"/><text x="86" y="102" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">神門穴（溫揉補法）</text><path d="M210 24 L210 96 L248 106" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/><circle cx="216" cy="84" r="6" fill="none" stroke="currentColor" stroke-opacity="0.5"/><circle cx="212" cy="54" r="5.5" fill="#68967E"/><text x="242" y="48" fill="#68967E" font-size="12" font-weight="bold">三陰交穴</text><text x="248" y="66" fill="currentColor" font-size="12">內踝尖上四橫指</text><text x="248" y="84" fill="currentColor" font-size="12">補益肝脾腎血氣</text></svg>`,
+          audioSession: {
+            title: '心脾兩虛溫養外治：神門 ＋ 三陰交輕揉補法報數',
+            durationSec: 210,
+            cueType: 'acupoint_count',
+            summary: '柔和溫養不耗氣：先揉內踝「三陰交」養血安脾，再揉腕側「神門」安神定悸。',
+            steps: [
+              { durationMs: 12000, label: '定位：內腳眼最高點向上擺四隻手指搵「三陰交」', voice: '先將四隻手指並排擺喺左腳內踝尖上面，手指邊緣對住小腿骨後方嘅痠軟點就係三陰交' },
+              { durationMs: 36000, label: '輕柔打圈旋揉左右三陰交（各 30 秒・補法）', voice: '力度要溫柔均勻，順時針打圈輕揉三陰交，幫脾經同血脈生出溫暖歸藏感' },
+              { durationMs: 12000, label: '上移至手腕橫紋小指側凹陷「神門穴」', voice: '而家反轉電話蓋低，拇指輕輕放喺左手腕小指側凹陷嘅神門穴' },
+              { durationMs: 36000, label: '溫和按揉神門穴（感覺心跳穩定下來）', voice: '唔使大力壓，用指腹好似呵護咁輕輕旋揉神門穴，心慌心悸感會慢慢靜落嚟' },
+              { durationMs: 24000, label: '雙掌輕輕交疊放於肚臍溫養氣海', voice: '做完後將溫暖嘅手掌疊放喺肚臍下方，自然微微呼吸，安心入睡' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜溫養脾陽・停止耗神', nights: ['N1–N3 生薑溫水足浴 ＋ 神門／三陰交輕揉', 'N4 下午開始飲桂圓紅棗蓮子養血茶（戒凍飲）'] },
+            { phase: 'Week 2｜血足神歸・減少多夢易醒', nights: ['N5–N9 晚飯八分飽忌過勞思慮', 'N10–N14 檢視神疲心悸改善，接駁中醫內科健脾補血方案'] }
+          ]
+        },
+
+        tcm_heart_kidney: {
+          id: 'tcm_heart_kidney',
+          shortLabel: '④ 心腎不交證',
+          name: '心腎不交・陰虛火旺／上熱下寒證（虛火・宜交通心腎）',
+          coreIntervention: '「勞宮擦湧泉 100 下」至腳心發熱 ＋ 太溪穴 ＋ 酸棗仁麥冬茶 ＋ 忌熬夜辛辣',
+          whyNotBreathing: '長期熬夜耗傷腎陰，令上面「心火獨亢」、下面「腎水不足腳凍」。純粹用口呼吸無辦法暖返對冰腳！臨床最經典有效嘅外治係「水火既濟・勞宮擦湧泉法」。',
+          acupointGuide: '① 臨睡坐起，用左手掌心「勞宮穴」來回急擦右腳底前 1/3 凹陷「湧泉穴」100 下至腳心發熱，換邊再擦 100 下（心火下交於腎水）；② 輕揉內踝後與跟腱之間「太溪穴」滋腎陰。',
+          teaFormula: '【日常養陰參考】炒酸棗仁（必須搗碎）10g ＋ 桑椹子 8g ＋ 麥冬 6g ＋ 百合 8g 慢煮 20 分鐘溫飲滋陰安神。',
+          contraindication: '⛔ 嚴格禁忌：嚴禁深夜追劇耗目（久視傷血陰）、忌麻辣火鍋煎炸、忌濃烈酒精！切忌用高溫電熱毯焗乾津液。',
+          footbathAndEar: '先用 40°C 熱水浸腳 10 分鐘後即時抹乾擦湧泉；線下中醫耳穴選穴：心、腎、神門、交感、內分泌。',
+          prepSvg: `<svg viewBox="0 0 320 128" width="100%" height="128"><rect x="6" y="6" width="308" height="116" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><ellipse cx="76" cy="64" rx="26" ry="44" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.8"/><circle cx="76" cy="48" r="6" fill="#D47A49"/><text x="150" y="38" fill="#D47A49" font-size="12" font-weight="bold">湧泉穴（足底前 1/3 凹陷）</text><text x="150" y="56" fill="currentColor" font-size="12">手心「勞宮穴」急擦腳心</text><text x="150" y="74" fill="#68967E" font-size="12" font-weight="bold">左右各 100 下至腳底發熱</text><text x="150" y="96" fill="currentColor" font-size="12">「心火下降・腎水上濟」水火既濟</text></svg>`,
+          audioSession: {
+            title: '交通心腎經典外治：「勞宮擦湧泉 100 下」語音節拍引導',
+            durationSec: 210,
+            cueType: 'acupoint_count',
+            summary: '唔係呼吸操！全程聽住清脆木魚節拍，用手掌心擦熱兩邊腳底湧泉穴，即刻改善頭熱腳凍。',
+            steps: [
+              { durationMs: 12000, label: '準備：坐喺床邊把右腳架上左大腿，露出腳底「湧泉穴」', voice: '先將右腳腳眼放喺左邊大脾上面，用左手掌心對準腳板底前三分一嘅人字紋凹陷位「湧泉穴」' },
+              { durationMs: 32000, label: '左手掌心急擦右腳湧泉穴 1–50 下', voice: '跟住木魚拍子來回快速摩擦湧泉穴 50 下，感覺手心同腳板慢慢發暖' },
+              { durationMs: 32000, label: '左手掌心急擦右腳湧泉穴 51–100 下（微熱透入腳心）', voice: '繼續擦多 50 下直到腳心滲出暖意，呢個叫引心火下行溫煦腎水' },
+              { durationMs: 12000, label: '換左腳架上右大脾，右手掌心對準左湧泉穴', voice: '放下右腳，將左腳架上嚟，右手掌心準備對準左邊湧泉穴' },
+              { durationMs: 32000, label: '右手掌心急擦左腳湧泉穴 1–50 下', voice: '同樣節奏來回摩擦 50 下，唔好聳高膊頭' },
+              { durationMs: 32000, label: '右手急擦 51–100 下，之後著好襪躺平入睡', voice: '完成後感受兩隻腳板暖笠笠，即刻反轉電話躺落被竇，心腎相交好快入睡' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜引熱下行・補救足冷頭熱', nights: ['N1–N4 晚晚溫水浸腳後即擦湧泉左右各 100 下', 'N5 炒酸棗仁麥冬百合養陰茶配 23:30 前熄燈護目'] },
+            { phase: 'Week 2｜滋陰降虛火・穩定深睡', nights: ['N6–N10 按揉太溪穴與湧泉聯動', 'N11–N14 檢視五心煩熱與耳鳴改善，接駁診所滋陰清熱調理'] }
+          ]
         }
-
-        return {
-          totalScore: total,
-          badgeText: total >= 76 ? '氣機浮越・急需引火歸元' : '輕中度鬱滯・宜安神理氣',
-          syndromeName,
-          mirrorTitle: `專為調和「${q0.mirrorTag}」兼「${q1.mirrorTag}」嘅 14 晚中醫穴位引火歸元方案`,
-          mirrorWhyFailed: q2.mirrorText,
-          daytimeTip: '日常養生提示：睡前可用溫水泡腳 10 分鐘（引熱下行），日間可飲無咖啡因炒酸棗仁／合歡花微溫茶飲（非處方藥材，如有長期病患請先諮詢註冊中醫師）。',
-          axisScores: [
-            { label: this.axes[0].label, value: heart },
-            { label: this.axes[1].label, value: liver },
-            { label: this.axes[2].label, value: yinyang }
-          ],
-          valueAnchors: [
-            { label: '私家中醫診所把脈調理＋中藥', cost: 'HK$550–$980 / 次', note: '需每週抽時間親身覆診' },
-            { label: '亂買安神補品／涼茶', cost: 'HK$300+ / 月', note: '未辨寒熱易傷脾胃' },
-            { label: '14 晚穴位＋引火歸元伴跑', cost: '一次投入', note: '含完成後全額抵扣初診把脈券' }
-          ]
-        };
-      },
-      prepSteps: [
-        '花 10 秒摸準「神門穴」（腕橫紋小指側凹陷處）或「安眠穴」（耳垂後骨下凹陷）。',
-        '反轉蓋低電話，拇指輕輕放喺穴位上面唔使太大力，先試聽 5 秒聲景調好音量。',
-        '合埋眼跟住木魚輕叩聲：細吸沉丹田 ➔ 輕揉穴位 ➔ 撮口長呼氣引熱下行到腳底湧泉穴。'
-      ],
-      prepSvg: `
-        <svg viewBox="0 0 320 135" width="100%" height="135" role="img" aria-label="中醫神門穴、內關穴及耳後安眠穴位置示意圖">
-          <rect x="8" y="8" width="304" height="119" rx="12" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
-          <!-- Forearm / Wrist Diagram -->
-          <path d="M26 52 L116 48 L142 36 L148 76 L116 80 L26 84" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
-          <line x1="115" y1="48" x2="115" y2="80" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="2 2"/>
-          <circle cx="115" cy="73" r="5" fill="#D47A49"/>
-          <text x="115" y="102" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">神門穴(腕小指側)</text>
-          <circle cx="72" cy="66" r="5" fill="#68967E"/>
-          <text x="58" y="34" fill="#68967E" font-size="12" font-weight="bold" text-anchor="middle">內關穴(三指位)</text>
-          <!-- Ear / Anmian Acupoint -->
-          <path d="M238 30 C258 30, 266 54, 250 72 C240 82, 232 76, 232 64 C232 54, 244 48, 244 58" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="2"/>
-          <circle cx="268" cy="76" r="5.5" fill="#D47A49"/>
-          <text x="252" y="102" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">安眠穴(耳後骨凹陷)</text>
-        </svg>
-      `,
-      sessions: [
-        {
-          id: 'day1',
-          shortLabel: 'N1 神門引火',
-          title: '第 1 晚｜安神定志：神門穴按揉 ＋ 丹田引火歸元',
-          audioSrc: './audio/tcm-day-01.mp3',
-          durationSec: 240,
-          summary: '唔係西式雙吸氣！用拇指輕揉手腕「神門穴」，配合細吸落丹田、長呼引虛火入腳底。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '鼻細吸沉入丹田', voice: '鼻細長吸氣，意念送落肚臍下三吋丹田' },
-            { type: 'acupoint', durationMs: 2500, label: '輕揉神門穴停頓', voice: '聽見木魚聲，拇指輕揉手腕神門穴兩圈' },
-            { type: 'exhale', durationMs: 7500, label: '撮口緩呼引火入湧泉', voice: '微微撮口慢吐氣，想像頭面燥熱沿雙腿沉落腳底湧泉穴' }
-          ]
-        },
-        {
-          id: 'day2',
-          shortLabel: 'N2 內關寬胸',
-          title: '第 2 晚｜疏肝理氣：內關穴寬胸解鬱導引',
-          audioSrc: './audio/tcm-day-02.mp3',
-          durationSec: 240,
-          summary: '針對胸口翳悶、愛嘆大氣：輕揉手腕內側三指位「內關穴」，呼氣鬆開橫膈鬱滯。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '鼻溫吸舒展兩脅', voice: '鼻輕吸，感覺兩側肋骨微微鬆開' },
-            { type: 'acupoint', durationMs: 2500, label: '輕按內關穴開胸', voice: '拇指輕按前臂內關穴，解開胸口頂住感' },
-            { type: 'exhale', durationMs: 7500, label: '緩呼「噓」氣散鬱', voice: '無聲長呼一口濁氣，將日間鬱氣由胃脘放落雙腳' }
-          ]
-        },
-        {
-          id: 'day3',
-          shortLabel: 'N3 安眠歸元',
-          title: '第 3 晚｜交通心腎：耳後安眠穴 ＋ 溫足引睡',
-          audioSrc: './audio/tcm-day-03.mp3',
-          durationSec: 240,
-          summary: '專門調理「上熱下寒」：平躺輕按耳垂後方「安眠穴」，將上焦浮熱收歸腎水。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '細吸養陰歸中', voice: '合眼細吸，唔好用力聳肩' },
-            { type: 'acupoint', durationMs: 2500, label: '雙指溫揉耳後安眠穴', voice: '食指中指輕揉耳後安眠穴，散開後腦緊脹' },
-            { type: 'exhale', durationMs: 7500, label: '引陽入陰暖足心', voice: '慢慢吐氣，想像暖流一路降到溫暖嘅腳心，安心潛睡' }
-          ]
-        },
-        {
-          id: 'sos',
-          shortLabel: '🚨 丑寅夜醒',
-          title: '丑寅時夜醒急救：神門歸元 ＋ 不睇鐘息火',
-          audioSrc: './audio/tcm-sos.mp3',
-          durationSec: 180,
-          summary: '專治凌晨 1–3 點肝經／3–5 點肺經醒覺：反轉電話搵到神門穴，慢呼吸引氣歸原。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '靜心細吸 4 秒', voice: '反轉電話唔睇幾點，鼻靜細吸氣' },
-            { type: 'acupoint', durationMs: 3000, label: '按住神門穴定神 3 秒', voice: '指腹輕按住腕側神門穴，定住心神' },
-            { type: 'exhale', durationMs: 8000, label: '緩長吐氣 8 秒降氣機', voice: '緩慢吐氣 8 秒，由心口一直沉到腳底，唔使急自然會再瞓著' }
-          ]
-        }
-      ]
+      }
     },
 
-    /* =======================================================================
-       MODALITY 3: HONG KONG PHYSIOTHERAPY (物理治療：頸源性鬆解 × 360°橫膈膜)
-       ======================================================================= */
+    /* =========================================================================
+       SPECIALTY 3: PHYSIOTHERAPY ERGONOMICS, PILLOW LOFT & BIOMECHANICS
+       ========================================================================= */
     physio: {
       id: 'physio',
-      shortName: '物理治療痛症睡眠專科',
-      badge: '香港註冊物理治療力學 × 枕下肌減壓 × 360° 下肋呼吸',
-      methodologyTitle: '點解肩頸酸痛用普通冥想越攤越醒？',
+      shortName: '物理治療痛症與睡眠工學專科',
+      badge: '香港骨科及物理治療睡眠工學 × 枕高夾枕處方 × 床邊減壓',
+      evidenceRefs: [
+        'Kim SH et al. (PMC8544534) — Ergonomic Consideration in Pillow Height & Cervical Spine Cobb Angle (10 cm / 頸弧承托基準)',
+        '香港醫管局／骨科專科《瞓捩頸（急性頸椎關節周圍炎）及腰背睡姿保養》臨床指引（仰睡膝下墊枕、側睡雙膝夾枕、起床三步曲及神經根壓迫紅旗警號）'
+      ],
+      methodologyTitle: '痛症引致失眠：唔換啱枕高同夾枕擺位，做幾多呼吸都會半夜痛醒',
       methodologyDesc:
-        '長期對電腦及低頭睇手機引致「上交叉綜合症」同枕下肌長期痙攣。晚上攤平後如果用胸口急吸氣，會繼續動用頸部斜角肌代償！我們改用物理治療 PIR（微等長收縮後鬆弛）配 360° 下肋橫膈膜擴張，零劇烈拉筋直接喺床上鬆開脊椎神經張力。',
+        '頸痛、肩夾擠手痺同晨起腰僵，絕大部份源自「枕頭過高/懸空、側睡肩臂前傾拉扯臂叢神經、或腰椎懸空令髂腰肌成晚抽緊」。本系統按你痛症部位計出精準睡姿擺位、枕頭厚度（8–10cm vs 11–14cm）、抱枕／膝下枕方案及床邊復康微動作。',
       pillars: [
         {
-          title: '1. 枕下肌群微壓減張 (PIR)',
-          desc: '後腦輕輕壓向枕頭僅 15% 微力 2.5 秒再徹底放軟，神經反射令深層緊繃頸肌即刻卸力。'
+          title: '1. 精準寢具人體工學處方 (cm 級)',
+          desc: '仰睡頸窩 vs 側睡肩寬需要完全唔同枕高，附毛巾捲 DIY 補救頸弧方法，唔使盲目買過千蚊枕頭。'
         },
         {
-          title: '2. 360° 下肋橫膈膜力學',
-          desc: '改用雙手感受下肋兩側橫向打開（唔再聳高心口吸氣），關掉斜角肌同上斜方肌過度代償。'
+          title: '2. 夾枕／膝下枕中立位圖解',
+          desc: '側睡手臂抱枕防壓死肩峰；腰背痛者必加雙膝夾枕或膝下薄枕即時卸除腰大肌與盆骨扭力。'
         },
         {
-          title: '3. 睡姿承托與無痛保護',
-          desc: '附設仰睡／側睡枕頭高度校準建議，並全程蓋機聽聲引導，免除望電話頸椎前傾傷害。'
+          title: '3. 睡前 5 分鐘非負重減壓微動作',
+          desc: '針對性進行「水平收下巴 Chin-Tuck」、「胸小肌門框伸展」、「骨盆後傾貼床」或「咬肌鬆解」（零呼吸套路）。'
         }
       ],
       workflowSteps: [
-        { step: '01', title: '10 秒校準頸枕擺位', desc: '按圖微調枕頭承托頸窩，雙手輕放肋骨兩側。' },
-        { step: '02', title: '反轉電話聽聲鬆筋', desc: '合埋眼唔好低頭望機！跟木魚聲微壓再徹底放軟。' },
-        { step: '03', title: '朝早記錄晨僵改善度', desc: '播完靜音唔打擾睡眠；起身補打卡並解鎖線下評估券。' }
-      ],
-      curriculumPhases: [
-        {
-          phase: '第 1–4 晚｜解除頸枕及肩膊代償',
-          goal: '放軟枕下肌群與上斜方肌，消除攤平頸懸空酸痛',
-          nights: [
-            'N1 枕下肌微壓減張 (PIR) ＋ 下肋覺察',
-            'N2 上斜方肌卸力：遠離「聳起膊頭瞓」',
-            'N3 顳顎關節 (TMJ) 鬆弛：戒除夜間咬牙',
-            'N4 360° 肋骨傘狀橫向呼吸定型'
-          ]
-        },
-        {
-          phase: '第 5–9 晚｜胸椎延展與腰骨減壓',
-          goal: '舒緩側睡壓痺手臂及久坐引起的腰肌夜晚扯緊',
-          nights: [
-            'N5 側睡肩關節空間保護與夾枕姿勢',
-            'N6 胸小肌放鬆：解除圓肩壓迫臂叢感',
-            'N7 半夜痛醒：床上零負重脊椎復位呼吸',
-            'N8 髂腰肌減壓：膝下墊枕骨盆中立位',
-            'N9 迷走神經與深層核心肌群協調'
-          ]
-        },
-        {
-          phase: '第 10–14 晚｜睡姿固化與無痛晨起',
-          goal: '減低朝早落枕與肩頸晨僵，順利接駁 1 對 1 物理評估',
-          nights: [
-            'N10 枕頭高度自我檢定與微調',
-            'N11 全身筋膜張力順序掃描',
-            'N12 運動／加班後肌肉疲勞快速修復',
-            'N13 零代償自然呼吸深睡演練',
-            'N14 14 晚痛症改善追蹤 ＋ 評估券解鎖'
-          ]
-        }
-      ],
-      faqs: [
-        {
-          q: '係咪要落床鋪瑜伽墊拉筋先有效？我夜晚已經好攰。',
-          a: '完全唔使落床！全部 14 晚動作專為「已經換好睡衣、攤咗喺張床想即刻瞓」設計。所有動作幅度少於 5%，靠呼吸力學同微等長鬆弛（PIR）就鬆到深層頸肩筋膜。'
-        },
-        {
-          q: '合埋眼做點知個姿勢有冇做錯？',
-          a: '睡前花 10 秒睇上面張擺位圖將枕頭塞貼頸窩，之後反轉電話合埋眼聽廣東話提示同提示音即可，唔會再低頭睇螢幕加重頸椎壓力！'
-        }
-      ],
-      axes: [
-        { key: 'cervical', label: '枕下肌群及頸肩張力' },
-        { key: 'thoracic', label: '胸式淺呼吸代償度' },
-        { key: 'guarding', label: '夜間神經肌肉警戒度' }
+        { step: '01', title: '10 秒擺好枕與夾枕', desc: '按處方塞好頸弧捲毛巾、膝下墊枕或胸前抱枕。' },
+        { step: '02', title: '跟語音報數做微動作', desc: '5 分鐘完成水平收下巴／骨盆後傾／咬肌鬆解即停。' },
+        { step: '03', title: '朝早 VAS 痛楚追蹤', desc: '記低 0–10 分晨僵變化並用「側身起床三步曲」落床。' }
       ],
       questions: [
         {
-          id: 'posture_pain',
-          kicker: '力學評估 1 / 4・睡姿與痛症干擾',
-          title: '攤落張床之後，身體邊個力學位置最容易干擾你入睡？',
-          whyAsk: '分辨枕頭承托不足引致嘅頸源張力、圓肩壓迫定係骨盆前傾引起嘅腰背牽拉。',
+          id: 'physio_region',
+          type: 'choice',
+          kicker: '力學分診 1 / 4・痛症干擾部位（決定工學與動作處方）',
+          title: '睡眠期間或朝早醒來，邊個部位嘅痛楚／麻痺最影響你？',
+          whyAsk: '頸源落枕、側睡肩痺、腰椎前凸扯痛同顳顎磨牙各自對應完全唔同嘅枕頭高度、夾枕部位及物理動作。',
           options: [
             {
-              label: '仰睡時條頸似懸空咁酸痛，條頸背硬到擺唔正',
-              mirrorTag: '仰睡頸弧懸空、枕下肌持續繃緊',
-              scores: { cervical: 36, thoracic: 20, guarding: 20 }
+              label: '頸後僵痛／反覆「瞓捩頸（落枕）」／後尾枕扯住頭痛',
+              subtypeId: 'physio_cerical_fix',
+              mirrorTag: '頸椎生理弧失承托 ＋ 急性／慢性枕下肌攣縮'
             },
             {
-              label: '側睡壓住邊邊膊頭就痺或痛醒，成晚要不停轉身',
-              mirrorTag: '側睡肩帶受壓、胸小肌張力過高',
-              scores: { cervical: 28, thoracic: 28, guarding: 22 }
+              label: '側睡壓住邊邊膊頭就痛醒、手臂或手指有時麻痺／冤痛',
+              subtypeId: 'physio_shoulder',
+              mirrorTag: '側睡肩峰受壓夾擠 ＋ 胸小肌拉扯臂叢神經'
             },
             {
-              label: '起身成日「瞓捩頸」、後尾枕扯痛兼成個背脊僵硬',
-              mirrorTag: '夜間筋膜無意識發力、引起晨僵頭痛',
-              scores: { cervical: 32, thoracic: 22, guarding: 28 }
+              label: '腰背下段懸空抽緊、半夜轉身痛醒，朝早落床嗰幾步腰好「梗」',
+              subtypeId: 'physio_lumbar',
+              mirrorTag: '腰椎過度前凸 ＋ 髂腰肌緊縮／床褥承托失衡'
             },
             {
-              label: '腰背下段好似貼唔落張床，攤平時腰部抽緊',
-              mirrorTag: '骨盆與腰肌夜間代償性緊繃',
-              scores: { cervical: 18, thoracic: 26, guarding: 32 }
+              label: '夜晚無意識磨牙／咬實牙骹，起身兩邊腮骨同太陽穴痠痛',
+              subtypeId: 'physio_tmj',
+              mirrorTag: '顳顎關節 (TMJ) 壓力負荷 ＋ 咬肌過度緊張'
             }
           ]
         },
         {
-          id: 'daytime_comp',
-          kicker: '力學評估 2 / 4・日間姿勢代償',
-          title: '你平日返工最多出現邊種姿勢代償？',
-          whyAsk: '日間持續低頭或聳肩會形成「上交叉代償模式」，令夜間吸氣時不自覺扯動頸肌。',
+          id: 'physio_posture',
+          type: 'choice',
+          kicker: '力學分診 2 / 4・主要睡姿習慣',
+          title: '你入睡時超過 7 成時間係採用邊種睡姿？',
+          whyAsk: '仰睡與側睡所需枕頭壓實高度相差成 4–5 cm，如果同一個枕頭又仰又側往往其中一個姿勢必然出事。',
           options: [
-            {
-              label: '長對雙螢幕做嘢，頭向前傾（烏龜頸）加圓肩',
-              mirrorTag: '烏龜頸前傾與斜方肌長期負荷',
-              scores: { cervical: 32, thoracic: 26, guarding: 16 }
-            },
-            {
-              label: '通勤同夜晚長期低頭睇手機，頸後同肩胛中間又冤又痛',
-              mirrorTag: '低頭頸椎負荷累積導致肩胛緊鎖',
-              scores: { cervical: 30, thoracic: 20, guarding: 18 }
-            },
-            {
-              label: '久坐開會少郁動，一呼氣覺得肋骨硬晒張唔開',
-              mirrorTag: '肋間肌僵硬限制橫膈膜下降幅度',
-              scores: { cervical: 16, thoracic: 34, guarding: 18 }
-            },
-            {
-              label: '壓力大時唔覺意縮高膊頭兼夜晚磨牙／咬實牙骹',
-              mirrorTag: '壓力觸發顳顎關節及上斜方肌鎖死',
-              scores: { cervical: 24, thoracic: 18, guarding: 32 }
-            }
+            { label: '仰睡為主（有時覺得條頸頂高咗或後腦向後仰）' },
+            { label: '側睡為主（會將隻手攝入枕頭底或壓住下面邊膊頭）' },
+            { label: '成日俯睡（趴住頭擰埋一邊瞓）或全晚不停反身搵舒服位' },
+            { label: '半坐靠住床頭玩完電話直接滑落嚟瞓' }
           ]
         },
         {
-          id: 'blindspot',
-          kicker: '力學評估 3 / 4・復康盲點',
-          title: '之前試過點樣放鬆肩頸但瞓覺依然無改善？',
-          whyAsk: '睡前大力拉筋或亂換硬枕頭往往刺激牽張反射，令神經反而更警覺。',
+          id: 'physio_habit',
+          type: 'choice',
+          kicker: '力學分診 3 / 4・過往處理誤區',
+          title: '之前出現夜間痛醒或瞓捩頸時，你通常點處理？',
+          whyAsk: '急性落枕或椎間盤受壓時「強行自己扭頸喀喀聲」或「大力用筋膜槍打頸」係極危險嘅加劇主因。',
           options: [
             {
-              label: '換過幾隻貴價記憶枕／乳膠枕，初頭幾晚好啲跟住又頸痛',
-              mirrorText: '單換枕頭但日間呼吸依然靠頸部斜角肌代償，整晚吸氣幾千次依然會扯緊條頸；必須重建下肋橫膈膜呼吸。',
-              scores: { cervical: 18, thoracic: 18, guarding: 14 }
+              label: '用筋膜槍大力震後頸或叫屋企人大力捽痛位',
+              mirrorTrap: '頸椎血管神經密集，筋膜槍與暴力按壓會誘發保護性肌肉痙攣甚至椎動脈風險。'
             },
             {
-              label: '睡前用力拉筋或用筋膜槍狂打膊頭，打完反而精神咗瞓唔著',
-              mirrorText: '高強度拉筋與筋膜槍震動會喚醒交感神經警戒；睡前只適合用 15% 微力等長放鬆 (PIR) 令肌肉自己鬆開。',
-              scores: { cervical: 16, thoracic: 12, guarding: 22 }
+              label: '買過隻成千幾蚊硬記憶枕，但依然唔合自己肩寬與頸弧',
+              mirrorTrap: '買貴枕頭但未按睡姿調整高度及無加上「膝枕／抱枕」分散旋轉力，一樣痛醒。'
             },
             {
-              label: '靠熱敷貼或止痛貼頂住，第二朝撕落嚟條頸依然硬',
-              mirrorText: '止痛貼只係暫時遮蔽表面感覺，深層枕下肌痙攣未解除；今次我們用物理呼吸＋神經減壓直擊根源。',
-              scores: { cervical: 18, thoracic: 16, guarding: 16 }
+              label: '試過猛力轉頭拉筋想拉鬆佢，點知拉完仲梗甚至扯痛上頭',
+              mirrorTrap: '受刺激關節最忌極限牽拉，應先溫熱敷再做輕度等長穩定微動作。'
+            },
+            {
+              label: '無點理，只係貼止痛貼頂住等佢自己好',
+              mirrorTrap: '睡姿與日間電腦高度一日唔改，頸腰微創傷每晚重複發生。'
             }
           ]
         }
       ],
-      checks: [
-        '依家試下深深吸一口氣：你個鎖骨同心口有冇明顯向上頂起（胸式呼吸）？',
-        '雙手手指輕壓後尾枕髮際線對下兩側，係咪覺得有粒實實地、按落痠軟嘅點？',
-        '仰臥時覺得枕頭太高令下巴頂向胸口，定太低令下巴向上揚？'
+      redFlags: [
+        '手臂、前臂或手指持續出現放射狀麻痺、針刺電擊感或握力變弱（須排除頸椎間盤突出壓迫神經根）',
+        '雙腳行路突發不穩、手部精細扣鈕動作變笨拙或大細便控制異常（頸椎脊髓受壓緊急警號，應立即求醫）',
+        '腰痛伴隨下肢坐骨神經放射麻痛或發燒（應由骨科醫生及註冊物理治療師先作影像與臨床評估）'
       ],
-      diagnose(answers) {
-        const q0 = this.questions[0].options[answers.q0 ?? 0];
-        const q1 = this.questions[1].options[answers.q1 ?? 0];
-        const q2 = this.questions[2].options[answers.q2 ?? 0];
-        const checkSum = answers.checks.reduce((s, v) => s + v * 6, 0);
-
-        const cerv = Math.min(96, Math.max(48, q0.scores.cervical + q1.scores.cervical + q2.scores.cervical + Math.round(checkSum * 0.55)));
-        const thor = Math.min(95, Math.max(46, q0.scores.thoracic + q1.scores.thoracic + q2.scores.thoracic + Math.round(checkSum * 0.5)));
-        const guard = Math.min(94, Math.max(44, q0.scores.guarding + q1.scores.guarding + q2.scores.guarding + Math.round(checkSum * 0.4)));
-        const total = Math.round(cerv * 0.40 + thor * 0.35 + guard * 0.25);
-
-        let syndromeName = '頸源性枕下肌張力型（斜角肌呼吸代償）';
-        if (answers.q0 === 1) syndromeName = '側睡肩帶受壓型（胸小肌緊鎖）';
-        else if (answers.q0 === 3) syndromeName = '腰椎與橫膈膜張力失衡型';
-        else if (thor >= cerv && thor >= 74) syndromeName = '胸式淺呼吸代償型（橫膈膜僵滯）';
-
-        return {
-          totalScore: total,
-          badgeText: total >= 76 ? '筋膜張力高・急需減壓' : '中度姿勢代償・宜重建呼吸',
-          syndromeName,
-          mirrorTitle: `專為改善「${q0.mirrorTag}」及「${q1.mirrorTag}」嘅 14 晚物理治療減壓方案`,
-          mirrorWhyFailed: q2.mirrorText,
-          daytimeTip: '力學小貼士：側睡時兩膝中間夾一個薄枕可卸除腰椎扭力；仰睡時確保枕頭邊緣承托頸窩而非只墊高後腦。',
-          axisScores: [
-            { label: this.axes[0].label, value: cerv },
-            { label: this.axes[1].label, value: thor },
-            { label: this.axes[2].label, value: guard }
-          ],
-          valueAnchors: [
-            { label: '私家物理治療手力鬆解治療', cost: 'HK$950–$1,400 / 節', note: '每次需排期 45 分鐘' },
-            { label: '盲買貴價人體工學枕頭', cost: 'HK$1,200–$2,500', note: '未改呼吸代償依然會頸硬' },
-            { label: '14 晚床邊物理減壓伴跑', cost: '一次投入', note: '完成全額抵扣診所線下評估' }
-          ]
-        };
-      },
-      prepSteps: [
-        '仰臥（或腰下墊薄枕微曲膝），把枕頭拉近至輕柔承托住「頸椎凹位」。',
-        '雙手手掌輕輕貼喺下肋骨兩側（胃部兩旁），試聽 5 秒聲景調好音量。',
-        '反轉電話蓋低合眼：吸氣感覺雙手向兩側撐開、跟木魚聲微壓枕頭再徹底放軟！'
-      ],
-      prepSvg: `
-        <svg viewBox="0 0 320 135" width="100%" height="135" role="img" aria-label="物理治療仰臥枕頭承托與360度下肋呼吸示意圖">
-          <rect x="8" y="8" width="304" height="119" rx="12" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
-          <!-- Supine Pillow & Cervical Curve -->
-          <line x1="22" y1="92" x2="298" y2="92" stroke="currentColor" stroke-opacity="0.4" stroke-width="2"/>
-          <rect x="30" y="68" width="54" height="24" rx="8" fill="#68967E" fill-opacity="0.25" stroke="#68967E" stroke-width="1.6"/>
-          <circle cx="56" cy="54" r="16" fill="none" stroke="currentColor" stroke-width="1.8"/>
-          <path d="M72 60 Q90 64 106 76 L210 76 L266 86" fill="none" stroke="currentColor" stroke-width="2"/>
-          <circle cx="76" cy="68" r="4" fill="#D47A49"/>
-          <text x="64" y="114" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">枕承頸窩(微壓15%)</text>
-          <!-- 360 Rib Expansion Arrows -->
-          <ellipse cx="164" cy="70" rx="22" ry="12" fill="#D47A49" fill-opacity="0.18" stroke="#D47A49" stroke-width="1.6"/>
-          <path d="M164 52 L164 40 M158 46 L164 40 L170 46" fill="none" stroke="#68967E" stroke-width="1.8"/>
-          <text x="196" y="114" fill="#68967E" font-size="12" font-weight="bold" text-anchor="middle">雙手貼下肋 360°橫向擴張</text>
-        </svg>
-      `,
-      sessions: [
-        {
-          id: 'day1',
-          shortLabel: 'N1 頸枕鬆解',
-          title: '第 1 晚｜頸枕減壓：15% 後腦微壓 PIR ＋ 下肋呼吸',
-          audioSrc: './audio/physio-day-01.mp3',
-          durationSec: 240,
-          summary: '物理治療 PIR 神經鬆弛法：後腦輕壓枕頭僅 15% 微力，再隨呼氣完全放軟斜方肌。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '鼻吸下肋兩側撐開', voice: '鼻吸氣，感受兩手下面嘅下肋骨向左右撐開，心口唔好聳高' },
-            { type: 'hold', durationMs: 2500, label: '後腦輕壓枕頭 15% 微力', voice: '後尾枕輕輕向枕頭向下壓一成半微力，唔好痛' },
-            { type: 'exhale', durationMs: 6500, label: '徹底卸力慢呼氣', voice: '慢長呼氣，即刻放晒所有力，感受條頸同膊頭向下沉入枕頭' }
+      subtypes: {
+        physio_cerical_fix: {
+          id: 'physio_cerical_fix',
+          shortLabel: '① 頸源落枕型',
+          name: '頸源性夜間痛與反覆「瞓捩頸」落枕型',
+          coreIntervention: '仰睡壓實 8–10cm 頸弧毛巾承托 ＋ 溫熱敷 ＋ 水平收下巴 Chin-Tuck 8 次',
+          whyNotBreathing: '單靠呼吸鬆唔到物理結構懸空！如果後頸椎弧無被承托，你每晚頭顱 5kg 重量會繼續拉傷枕下肌同頸小關節。',
+          ergonomicRx: '【枕高與 DIY 承托處方】① 仰睡壓實高度必須維持約 8–10 cm（下巴應與床面呈水平，唔好頂向胸口或向上揚）；② 今晚即做 DIY：將一條洗臉毛巾捲成約手腕粗幼，橫塞入你現有枕頭套最下緣，專托住「頸窩凹位」，令後腦自然落喺低少少嘅位置！③ 嚴禁俯睡扭頸。',
+          actionProtocol: '睡前 5 分鐘復康動作：① 若無急性紅腫發熱，先隔乾毛巾溫熱敷後頸 10 分鐘；② 仰臥後腦輕貼枕頭，用「水平收下巴（做雙下巴狀）」輕力維持 5 秒 × 8 次，激活深層頸屈肌關掉後頸代償。',
+          prepSvg: `<svg viewBox="0 0 320 132" width="100%" height="132"><rect x="6" y="6" width="308" height="120" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><line x1="20" y1="92" x2="296" y2="92" stroke="currentColor" stroke-opacity="0.4" stroke-width="2"/><rect x="26" y="68" width="70" height="24" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.6"/><circle cx="88" cy="82" r="10" fill="#D47A49" fill-opacity="0.35" stroke="#D47A49" stroke-width="1.8"/><circle cx="56" cy="52" r="15" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M70 58 Q88 62 104 74 L218 74 L274 84" fill="none" stroke="currentColor" stroke-width="2"/><text x="195" y="34" fill="#D47A49" font-size="12" font-weight="bold">DIY 捲毛巾塞入枕套下緣</text><text x="195" y="52" fill="currentColor" font-size="12">頸弧承托壓實高度：8–10 cm</text><text x="195" y="114" fill="#68967E" font-size="12" font-weight="bold">Chin-Tuck 水平微收下巴 5秒×8次</text></svg>`,
+          audioSession: {
+            title: '物理治療床邊動作：水平收下巴 (Chin-Tuck) ＋ 枕骨定點放鬆',
+            durationSec: 210,
+            cueType: 'physio_rep',
+            summary: '非呼吸練！跟住報數進行 8 次仰臥無痛「水平收下巴」激活深層頸屈肌，消除瞓捩頸風險。',
+            steps: [
+              { durationMs: 12000, label: '擺位：仰臥確保下巴無向上揚起', voice: '平躺將捲好嘅毛巾托實頸窩，如果覺得下巴依然對住天花板向上揚，可以後腦墊薄少少' },
+              { durationMs: 6000, label: '第 1–2 次：輕輕水平收下巴（似擠出雙下巴）維持 5 秒', voice: '唔好抬起個頭離枕！好似做雙下巴咁輕輕將下巴水平向後推向枕頭，維持 5 秒' },
+              { durationMs: 7000, label: '徹底放軟下巴，感覺頸後拉長', voice: '放鬆歸位 7 秒。有輕微頸後拉長感係正常，如果有刺痛或手痺即刻停' },
+              { durationMs: 6000, label: '第 3–4 次：水平收下巴 5 秒（用兩成輕力就夠）', voice: '再用兩成輕力水平收下巴維持 5 秒，膊頭唔好聳起' },
+              { durationMs: 7000, label: '徹底放鬆歸位 7 秒', voice: '放軟歸位 7 秒，深層頸肌已經開始幫你穩定頸椎' },
+              { durationMs: 6000, label: '第 5–6 次：水平收下巴 5 秒', voice: '第 5 組，輕力水平向後收下巴 5 秒' },
+              { durationMs: 7000, label: '放鬆並上下牙齒分開 2 毫米', voice: '放開休息 7 秒，順便鬆開牙骹' },
+              { durationMs: 6000, label: '最後 2 次：輕柔水平微收 5 秒', voice: '最後兩下極輕力穩定收下巴 5 秒' },
+              { durationMs: 14000, label: '全部完成！反轉電話唔好再低頭望螢幕', voice: '好啦！深層頸肌穩定好，而家反轉電話安心瞓覺，明朝記住唔好即刻猛轉條頸起身' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜校準頸弧＋消除夜間急性張力', nights: ['N1–N3 DIY 毛巾頸弧承托測試 ＋ 每晚 Chin-Tuck 8 次', 'N4 校準日間電腦螢幕至平視線高度（減日間負荷）'] },
+            { phase: 'Week 2｜鞏固深層穩定肌群', nights: ['N5–N9 檢視晨起轉頭角度與疼痛改善', 'N10–N14 鎖定長期適用枕高 (8–10cm)，銜接診所手法評估'] }
           ]
         },
-        {
-          id: 'day2',
-          shortLabel: 'N2 下顎斜方',
-          title: '第 2 晚｜上交叉卸力：上斜方肌與顳顎關節鬆弛',
-          audioSrc: './audio/physio-day-02.mp3',
-          durationSec: 240,
-          summary: '解除烏龜頸與夜間咬牙惡性循環，令上背自然貼實床褥。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '鼻吸擴張背肋', voice: '深吸氣，感覺後面肩胛骨貼近張床' },
-            { type: 'hold', durationMs: 2500, label: '兩肩輕輕向下踩 2 秒', voice: '兩邊膊頭輕輕向腳尖方向沉落去，停頓兩秒' },
-            { type: 'exhale', durationMs: 6500, label: '張開微隙長呼放軟', voice: '長呼氣，鬆開牙骹，成對肩膊完全卸力' }
+
+        physio_shoulder: {
+          id: 'physio_shoulder',
+          shortLabel: '② 側睡肩痺型',
+          name: '側睡肩峰受壓 ＋ 胸小肌牽拉手痺型',
+          coreIntervention: '側睡加厚 11–14cm 枕 ＋ 胸前必抱厚抱枕 ＋ 背後微傾 15° ＋ 胸小肌門框伸展',
+          whyNotBreathing: '側睡時頭枕唔夠高或者上方手臂「吊喺半空」向下墮，會成晚拉扯斜方肌同鎖骨下胸小肌壓迫臂叢神經，唔抱枕頭做幾多呼吸都會麻痺痛醒！',
+          ergonomicRx: '【側睡抱枕人體工學處方】① 側睡時枕頭壓實高度必須填滿「耳側至肩峰寬度」（一般成年人約 11–14 cm，太扁會壓死下方肩關節）；② **胸前必抱一個厚實長抱枕**，將上方手臂同手肘完整墊平至胸骨高度，切忌上方手墮落床壓住肋骨；③ 背後攝一個枕頭微後傾 15° 瞓喺肩胛骨背面而非純側面尖點。',
+          actionProtocol: '睡前 5 分鐘復康動作：① 門框／牆角雙前臂 90° 溫和前傾伸展胸小肌 30 秒 × 2 組（唔准出現手痺）；② 坐直「肩胛骨向後下方插袋」復位 8 次；③ 切忌將手臂墊喺枕頭底當枕頭瞓。',
+          prepSvg: `<svg viewBox="0 0 320 132" width="100%" height="132"><rect x="6" y="6" width="308" height="120" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><line x1="18" y1="94" x2="298" y2="94" stroke="currentColor" stroke-opacity="0.4" stroke-width="2"/><rect x="24" y="60" width="46" height="34" rx="6" fill="#68967E" fill-opacity="0.25" stroke="#68967E" stroke-width="1.6"/><circle cx="48" cy="44" r="14" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="86" y="48" width="52" height="32" rx="10" fill="#D47A49" fill-opacity="0.3" stroke="#D47A49" stroke-width="1.8"/><path d="M74 52 L114 48 L128 62" fill="none" stroke="#D47A49" stroke-width="2"/><text x="48" y="114" fill="#68967E" font-size="12" font-weight="bold" text-anchor="middle">枕填肩寬11-14cm</text><text x="208" y="42" fill="#D47A49" font-size="12" font-weight="bold">胸前必抱厚抱枕承托上方手臂</text><text x="208" y="62" fill="currentColor" font-size="12">避免上方肩膊前傾扯緊斜方肌</text><text x="208" y="82" fill="currentColor" font-size="12">背後墊薄枕微傾 15° 避開壓死肩峰</text></svg>`,
+          audioSession: {
+            title: '側睡肩帶減壓：肩胛後縮復位 ＋ 擺位核對引導',
+            durationSec: 180,
+            cueType: 'physio_rep',
+            summary: '先坐床邊做 8 下肩胛後下沉打開胸前空間，再按提示擺好胸前抱枕入睡。',
+            steps: [
+              { durationMs: 15000, label: '門框或床邊胸前伸展：打開雙臂 30 秒', voice: '先喺床邊坐直，雙手手肘微曲向後打開好似「W」字咁，溫和拉開胸前胸小肌 15 秒（無麻痺為準）' },
+              { durationMs: 8000, label: '第 1–4 下：肩胛骨「向後向下插落褲袋」', voice: '想像後面兩塊肩胛骨輕輕向中間夾埋再向下沉入褲袋，維持 3 秒再放軟，重複 4 下' },
+              { durationMs: 8000, label: '第 5–8 下：保持膊頭遠離耳仔', voice: '再做多 4 下，記住係向後下方沉，唔好聳高膊頭' },
+              { durationMs: 15000, label: '側睡擺位核對 1：填滿耳尖到肩頭嘅枕頭高度', voice: '好，依家向舒服嗰邊側睡，檢查頭頂係咪水平唔會向下耷或向上拗，唔夠高可喺枕底墊塊摺實嘅浴巾' },
+              { durationMs: 18000, label: '側睡擺位核對 2：胸前抱實抱枕承托手臂 ＋ 微後傾', voice: '胸前攬住一個厚抱枕承托住上面隻手，背後斜攝多一個枕頭微微向後靠 15 度，成個肩膊壓力即刻卸走晒。安心瞓啦' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜解除夜間肩峰夾擠', nights: ['N1–N3 確立 11–14cm 側睡枕高 ＋ 胸前抱枕承托手臂', 'N4 檢查手腕有否壓喺枕頭下（戒除壓迫手神經習慣）'] },
+            { phase: 'Week 2｜打開胸椎與胸小肌活動度', nights: ['N5–N10 每晚睡前胸前 W 字打開＋肩胛下沉', 'N11–N14 追蹤半夜痛醒次數歸零，接駁物理治療師肩頸檢查'] }
           ]
         },
-        {
-          id: 'day3',
-          shortLabel: 'N3 脊柱復位',
-          title: '第 3 晚｜脊椎中立：骨盆微傾與胸腰筋膜沉降',
-          audioSrc: './audio/physio-day-03.mp3',
-          durationSec: 240,
-          summary: '適合久坐腰酸客群，用下肋呼吸將腰脊張力交俾床褥或膝下薄枕承托。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '下腹與腰側橫向吸氣', voice: '吸氣充滿腰部兩側同下肋骨' },
-            { type: 'hold', durationMs: 2000, label: '尾龍骨輕停鬆開', voice: '感覺下腰貼平少少，停頓兩秒' },
-            { type: 'exhale', durationMs: 7000, label: '長呼釋放腰髖筋膜', voice: '慢慢吐氣，由肋骨到大腿根部完全放軟沉落去' }
+
+        physio_lumbar: {
+          id: 'physio_lumbar',
+          shortLabel: '③ 腰背懸空痛型',
+          name: '腰椎前凸懸空與髂腰肌緊縮轉身痛醒型',
+          coreIntervention: '仰睡膝下墊枕 / 側睡雙膝夾實心枕 ＋ 骨盆後傾貼床 8 次 ＋ 側身起床三步曲 (Log-Roll)',
+          whyNotBreathing: '日間久坐令連接腰椎同大腿嘅「髂腰肌」縮短，晚上伸直腳仰睡時髂腰肌會成晚將腰椎扯起懸空；側睡無夾枕則令上方大脾墜落扯扭盆骨。必須先墊枕！',
+          ergonomicRx: '【醫管局／骨科腰背夾枕與起床處方】① **仰睡時**：雙膝關節正下方必墊一個薄枕（微曲膝約 15° 即刻卸除髂腰肌拉力，下腰即貼實床褥）；② **側睡時**：雙膝之間必夾一個實心厚枕維持盆骨與腰椎水平中立位；③ 若床褥使用超過 8 年出現中間凹陷，應評估更換中等承托力床褥；④ **嚴守 Log-Roll 起床三步曲**：先屈膝 ➔ 成個身同步轉去側臥 ➔ 雙腳擺落床邊同時雙手撐起身（切忌仰臥起坐式直挺起身）。',
+          actionProtocol: '睡前 5 分鐘復康動作：① 熱敷下腰 10 分鐘；② 仰臥屈膝「骨盆後傾貼床 (Pelvic Tilt)」輕將下腰壓平貼向床褥維持 5 秒 × 8 次；③ 雙手環抱雙膝輕拉向胸口 20 秒 × 2 組（如感腿麻即停）。',
+          prepSvg: `<svg viewBox="0 0 320 132" width="100%" height="132"><rect x="6" y="6" width="308" height="120" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><line x1="18" y1="92" x2="298" y2="92" stroke="currentColor" stroke-opacity="0.4" stroke-width="2"/><circle cx="42" cy="70" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M54 78 L128 82 Q156 64 186 58 L244 82" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="184" cy="78" rx="22" ry="12" fill="#D47A49" fill-opacity="0.35" stroke="#D47A49" stroke-width="1.8"/><text x="116" y="42" fill="#68967E" font-size="12" font-weight="bold">仰睡：雙膝下墊薄枕</text><text x="116" y="58" fill="currentColor" font-size="12">即鬆髂腰肌・下腰貼平床褥</text><text x="206" y="114" fill="#D47A49" font-size="12" font-weight="bold" text-anchor="middle">側睡：雙膝之間夾實心厚枕防盆骨旋轉</text></svg>`,
+          audioSession: {
+            title: '物理治療下腰減壓：骨盆後傾貼床 8 次 ＋ 雙膝墊枕擺位',
+            durationSec: 210,
+            cueType: 'physio_rep',
+            summary: '零氣功套路！跟報數做 8 次床上「骨盆後傾貼床」卸除小關節擠壓，再架好膝下枕入睡。',
+            steps: [
+              { durationMs: 12000, label: '預備姿勢：仰臥雙腳踩喺床上屈起雙膝', voice: '平躺屈起兩隻腳掌踩住床面，先感受下腰背同床單之間係咪仲有條罅' },
+              { durationMs: 7000, label: '第 1–2 次：收緊下腹輕輕將下腰「壓平貼向床褥」5 秒', voice: '唔使抬高屁股，溫和將肚臍微微向脊柱方向收，令條腰背那條罅壓平貼實張床 5 秒' },
+              { durationMs: 7000, label: '徹底放軟骨盆歸位休息 7 秒', voice: '放軟休息 7 秒，感受腰大肌慢慢鬆落嚟' },
+              { durationMs: 7000, label: '第 3–5 次：骨盆微後傾壓平下腰 5 秒', voice: '重複輕柔貼平下腰 5 秒，動作好微細就夠，千祈唔好引發痛楚' },
+              { durationMs: 7000, label: '徹底放軟休息 7 秒', voice: '鬆開 7 秒，膊頭保持放鬆' },
+              { durationMs: 14000, label: '雙膝微抱胸減壓 20 秒（如有坐骨神經痺痛跳過此步）', voice: '如果無腳痺，可以雙手環抱雙膝輕輕拉向胸口維持 14 秒，拉開腰椎小關節空間' },
+              { durationMs: 18000, label: '最後擺位：仰睡膝下墊枕 ／ 側睡雙膝夾枕', voice: '放下雙腳，仰睡嘅話喺膝頭下面攝一個薄枕；轉側睡就喺兩膝之間夾一個實心枕，安心休息；明朝記住「側身雙手撐起」落床' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜即刻止住腰椎夜間懸空扭力', nights: ['N1–N3 晚晚執行「膝下墊枕／雙膝夾枕」＋ 骨盆貼床 8 次', 'N4 全面改用 Log-Roll 起床三步曲，減低朝早落床拉傷'] },
+            { phase: 'Week 2｜評估床褥與強化日間保護', nights: ['N5–N9 檢視床褥軟硬度與腰大肌拉伸', 'N10–N14 追蹤朝早「梗住」感 VAS 評分下跌，接駁物理治療腰椎檢查'] }
           ]
         },
-        {
-          id: 'sos',
-          shortLabel: '🚨 夜痛急救',
-          title: '半夜肩頸壓痺急救：無痛調枕 ＋ 下肋降張力',
-          audioSrc: './audio/physio-sos.mp3',
-          durationSec: 180,
-          summary: '半夜肩頸酸醒唔好起身猛扭頸！平躺微調枕位做 360° 慢呼氣關掉疼痛神經警覺。',
-          phases: [
-            { type: 'inhale', durationMs: 4000, label: '平靜下肋吸氣 4 秒', voice: '唔好扭頸亦唔好睇鐘，雙手放肋旁平靜吸氣' },
-            { type: 'hold', durationMs: 3000, label: '溫和停頓放鬆神經', voice: '停頓 3 秒，話俾大腦聽頸肩係安全嘅' },
-            { type: 'exhale', durationMs: 7000, label: '慢吐氣關掉肌肉警戒', voice: '慢長呼氣 7 秒，痛感區跟住呼氣一齊鬆軟落去' }
+
+        physio_tmj: {
+          id: 'physio_tmj',
+          shortLabel: '④ 顳顎磨牙型',
+          name: '顳顎關節 (TMJ) 緊鎖與夜間磨牙緊張型頭痛',
+          coreIntervention: '舌頂上顎「N 字休息位」本體感覺訓練 ＋ 雙指鬆解咬肌/顳肌 60 秒 ＋ 禁手托腮側睡',
+          whyNotBreathing: '夜晚咬實大牙產生的咬合力可達日間兩倍，牽連太陽穴顳肌及上頸椎頭痛。淨做呼吸但牙齒依然頂實係無效的，必須先用手法鬆解咀嚼肌並建立「上下牙分離 2mm」休息記憶。',
+          ergonomicRx: '【TMJ 睡姿與下顎保護處方】① **睡前口訣「唇合・齒開・舌頂 N 位」**：發一個輕聲英語「N」音，你條舌尖會自然輕貼喺上門牙後面嘅上顎凹位，同時上下大牙自動分離 2–3 毫米（正確生理休息位）；② **嚴禁側睡用手掌托住面頰或下巴**（會單側擠壓顳顎關節盤）；③ 日間貼一張便利貼喺電腦芒提醒自己唔好咬實牙骹。',
+          actionProtocol: '睡前 4 分鐘鬆解流程：① 雙手食指中指指腹打圈按揉面頰耳前最突起嘅「咬肌 (Masseter)」60 秒；② 按揉太陽穴上方「顳肌」60 秒；③ 舌尖全程頂實上顎進行「超小幅度無聲開合下巴」6 次重建關節軌跡。',
+          prepSvg: `<svg viewBox="0 0 320 132" width="100%" height="132"><rect x="6" y="6" width="308" height="120" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.22"/><circle cx="72" cy="64" r="34" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/><circle cx="88" cy="54" r="6" fill="#68967E"/><circle cx="86" cy="76" r="7" fill="#D47A49"/><text x="148" y="42" fill="#68967E" font-size="12" font-weight="bold">1. 太陽穴顳肌打圈鬆解 60 秒</text><text x="148" y="64" fill="#D47A49" font-size="12" font-weight="bold">2. 面頰咬肌（耳前酸軟點）60 秒</text><text x="148" y="88" fill="currentColor" font-size="12">3. 舌頂「N」字位：唇合・齒開 2mm</text><text x="148" y="108" fill="currentColor" font-size="12">🚫 禁側睡手掌墊住下巴面頰</text></svg>`,
+          audioSession: {
+            title: 'TMJ 物理鬆解：咬肌／顳肌指壓 ＋ N 字休息位訓練',
+            durationSec: 180,
+            cueType: 'physio_rep',
+            summary: '非呼吸練！雙手唔使望鏡，靠指壓放鬆最硬嘅咀嚼肌群並設定下顎「不咬合」睡眠位置。',
+            steps: [
+              { durationMs: 12000, label: '尋找面頰「咬肌」：輕咬牙一下即放開，摸耳前凸起肌肉', voice: '用雙手食指同中指摸住耳珠前面少少面頰位置，輕輕咬實大牙一下再放開，凸起嗰嚿就係咬肌' },
+              { durationMs: 32000, label: '雙指溫和打圈鬆解兩邊咬肌（持續 30 秒，微酸即可）', voice: '保持上下排大牙完全分開唔掂到，用指腹打小圈慢慢按鬆左右面頰咬肌' },
+              { durationMs: 28000, label: '向上移至耳上方太陽穴區域「顳肌」打圈鬆解', voice: '手指向前上移到太陽穴同耳殼上方區域，打圈鬆解牽連緊張性頭痛嘅顳肌' },
+              { durationMs: 20000, label: '設定「N 字休息位」：舌尖輕頂上門牙後方上顎', voice: '放低雙手，發一個輕聲「N」音，記住舌尖而家輕貼喺上門牙後面牙肉嘅位置；保持嘴唇合埋但上下大牙分開兩毫米' },
+              { durationMs: 16000, label: '舌尖唔離開上顎，極小幅度開合下巴 5 次', voice: '舌尖保持頂住上顎唔郁，好溫柔咁將下巴開合 5 次，好似幫關節上潤滑油，之後反轉電話合眼休息' }
+            ]
+          },
+          curriculum: [
+            { phase: 'Week 1｜解除肌肉張力＋改掉託腮習慣', nights: ['N1–N3 晚晚鬆解咬肌顳肌各 60 秒 ＋ 貼芒提醒日間鬆牙', 'N4 戒除側睡手掌壓面頰姿勢'] },
+            { phase: 'Week 2｜鞏固下顎分離休息記憶', nights: ['N5–N10 睡前「N 字位」條件反射建立', 'N11–N14 追蹤朝早腮骨緊痛與太陽穴頭痛次數下降'] }
           ]
         }
-      ]
+      }
     }
   };
 
   window.SleepShiftModalities = MODALITIES;
+  window.SleepShiftMath = { calcClockMinusHours, formatHoursMin };
 })();

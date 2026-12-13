@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sleepshift-hk-v3';
+const CACHE_NAME = 'sleepshift-hk-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',

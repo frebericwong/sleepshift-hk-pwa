@@ -1,4 +1,4 @@
-/* Multi-tenant Brand Config, Live Checkout Switch & Modality URL Resolver */
+/* Multi-tenant Brand Config, Live Checkout Switch & Modality URL Resolver (v4) */
 
 const LIVE_CHECKOUT_CONFIG = {
   // 上線真收款開關：填妥下方 Payment Link 後將 enabled 改為 true 即可啟用真金流
@@ -15,42 +15,42 @@ const BRAND_PRESETS = {
     modality: 'sleepshift',
     mode: 'b2c',
     brandName: 'SleepShift HK 眠轉',
-    subtitle: '香港都市人睡前 4 分鐘神經降頻系統',
-    expertTitle: '香港睡眠神經科學與 CBT-I 團隊',
+    subtitle: 'AASM 標準多組分 CBT-I 處方系統',
+    expertTitle: '香港睡眠行為與神經調節團隊',
     price: 238,
     renewalPrice: 98,
     upsellTitle: '',
     upsellOriginalPrice: 0,
-    landingHook: '成晚瞓唔著、凌晨 3 點醒咗眼光光？60 秒測出你嘅睡眠神經斷層型態',
-    landingSub: '免食藥・開練即轉純黑蓋機盲聽 4 分鐘廣東話生理嘆息，播完 8 秒漸弱靜音唔吵醒你。'
+    landingHook: '成晚瞓唔著、半夜醒或瞓夠依然攰？按你實睡時數計出專屬 CBT-I 處方',
+    landingSub: '拒絕無效「早啲上床」同純呼吸套路：即時運算睡眠效率 SE% 與處方落床窗，並依 4 大分型派發認知洗牌／20 分鐘刺激控制／PMR 肌力鬆弛。'
   },
   tcm: {
     key: 'tcm',
     modality: 'tcm',
     mode: 'b2b',
-    brandName: '和氣堂中醫・子午安神專科',
-    subtitle: '子午流注辨證 × 穴位按揉 × 引火歸元',
-    expertTitle: '香港註冊中醫師團隊聯合研發',
+    brandName: '和氣堂中醫・《不寐》辨證專科',
+    subtitle: '《中醫內科學》四證異治 × 外治穴位 × 食療禁忌',
+    expertTitle: '香港註冊中醫師團隊聯合設計',
     price: 268,
     renewalPrice: 0,
     upsellTitle: '註冊中醫初診把脈辨證＋個人化調理',
     upsellOriginalPrice: 980,
-    landingHook: '亥子時難入睡、凌晨 1–3 點丑時肝經驚醒？60 秒中醫四診測出「陽未入陰」卡點',
-    landingSub: '拒絕照抄西式急促呼吸：睡前 10 秒摸準神門與安眠穴，反轉蓋機閉眼引火歸元入湧泉。'
+    landingHook: '肝火擾心、胃不和臥不安、心脾兩虛定心腎不交？中醫四證異治唔會一式一樣',
+    landingSub: '肝火旺要推太衝瀉火兼禁桂圓紅棗；心脾虛正相反要溫補兼禁廿四味涼茶；上熱下寒則做勞宮擦湧泉 100 下！'
   },
   physio: {
     key: 'physio',
     modality: 'physio',
     mode: 'b2b',
-    brandName: '康健物理治療・頸源睡眠中心',
-    subtitle: '枕下肌微鬆解 × 360° 下肋橫膈膜力學',
+    brandName: '康健物理治療・痛症睡眠工學中心',
+    subtitle: '枕高 cm 處方 × 膝枕/抱枕擺位 × 床邊減壓',
     expertTitle: '香港註冊物理治療師團隊主理',
     price: 280,
     renewalPrice: 0,
     upsellTitle: '1 對 1 頸椎及深層筋膜物理評估',
     upsellOriginalPrice: 1200,
-    landingHook: '仰睡頸酸痛、側睡壓痺膊頭成晚痛醒？60 秒測出「頸肩與呼吸代償張力」',
-    landingSub: '唔使落床拉筋！反轉電話免低頭望螢幕，靠 15% 微壓 PIR 鬆開深層枕下肌群。'
+    landingHook: '瞓捩頸、側睡肩痺、腰椎懸空定磨牙頭痛？按部位計出枕高與夾枕工學處方',
+    landingSub: '仰睡頸窩 8–10cm 毛巾捲 DIY、側睡 11–14cm 加胸前抱枕、腰痛雙膝夾枕配 Log-Roll 起床法，唔靠呼吸充數。'
   }
 };
 
@@ -82,13 +82,13 @@ function resolveBrandConfig() {
     if (!customMode) base.mode = 'b2b';
     if (base.modality === 'tcm') {
       base.expertTitle = `${base.brandName}・註冊中醫團隊主理`;
-      base.subtitle = '子午流注辨證 × 神門/安眠穴引火歸元伴跑';
+      base.subtitle = '《不寐》四證辨證 × 外治穴位 × 食療禁忌';
     } else if (base.modality === 'physio') {
       base.expertTitle = `${base.brandName}・註冊物理治療師主理`;
-      base.subtitle = '枕下肌鬆解 × 360° 下肋橫膈膜睡眠減壓';
+      base.subtitle = '睡眠工學枕高夾枕 × 床邊減壓微動作';
     } else {
       base.expertTitle = `${base.brandName} 專業團隊主理`;
-      base.subtitle = '睡眠神經調節 14 晚閉眼伴跑系統';
+      base.subtitle = 'AASM 標準多組分 CBT-I 處方系統';
     }
   }
   if (!Number.isNaN(customPrice) && customPrice > 0) {
