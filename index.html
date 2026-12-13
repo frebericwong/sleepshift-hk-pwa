@@ -3,41 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SleepShift HK 眠轉 — 14 晚睡前神經降頻 PWA</title>
-  <meta name="description" content="香港都市人睡前 4 分鐘神經降頻微應用：60 秒睡眠亢奮快測、鏡像個人化方案、3AM 夜醒急救與 14 晚伴跑系統。" />
-  <meta name="theme-color" content="#121311" />
+  <title>SleepShift HK 眠轉 — 專科級閉眼睡眠伴跑 PWA</title>
+  <meta name="description" content="分設神經科學 CBT-I、註冊中醫子午穴位引火歸元、物理治療枕下肌鬆解三大獨立體系；蓋機純黑盲聽 4 分鐘、朝早補打卡。" />
+  <meta name="theme-color" content="#111311" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- BDM Dual-Track Mode Switcher & 15s Cold-DM White-Label Builder (hidden automatically when ?hidebar=1) -->
-  <aside id="bdm-bar" class="bdm-bar" aria-label="BDM 雙軌模式與白標連結生成器">
+  <!-- BDM Dual-Track Mode Switcher & 15s Custom White-Label Link Builder -->
+  <aside id="bdm-bar" class="bdm-bar" aria-label="BDM 專科系統切換與白標連結生成器">
     <div class="bdm-bar-inner">
-      <div class="bdm-bar-head">
-        <span class="bdm-label">BDM 雙軌展示台（發送俾客加 &amp;hidebar=1 即隱藏此欄）</span>
-      </div>
+      <div class="bdm-label">BDM 雙軌專科切換台（發客網址附 &amp;hidebar=1 即自動隱藏此欄）</div>
       <div class="bdm-tabs">
-        <button id="tab-preset-sleepshift" class="bdm-tab is-active" data-preset="sleepshift" type="button">Track B 自有 IP (HK$238)</button>
-        <button id="tab-preset-physio" class="bdm-tab" data-preset="physio" type="button">Track A 物理治療診所 Demo</button>
-        <button id="tab-preset-tcm" class="bdm-tab" data-preset="tcm" type="button">Track A 中醫調理 Demo</button>
+        <button id="tab-preset-sleepshift" class="bdm-tab is-active" data-preset="sleepshift" type="button">Track B 神經 CBT-I (HK$238)</button>
+        <button id="tab-preset-tcm" class="bdm-tab" data-preset="tcm" type="button">Track A 中醫子午穴位版</button>
+        <button id="tab-preset-physio" class="bdm-tab" data-preset="physio" type="button">Track A 物理治療頸肩版</button>
         <button id="btn-toggle-builder" class="bdm-tab" type="button">⚡ 15 秒生成專屬客 Link</button>
       </div>
 
       <div id="builder-drawer" class="builder-drawer">
+        <div class="field-group">
+          <label class="field-label" for="input-custom-modality">選擇臨床底層專業體系（會徹底切換問診、辨證軸與夜晚導引）</label>
+          <select id="input-custom-modality" class="field-input">
+            <option value="tcm">中醫專科：子午流注辨證 × 神門/安眠穴按揉 × 引火歸元</option>
+            <option value="physio">物理治療專科：枕下肌 PIR 微鬆解 × 360° 下肋橫膈膜</option>
+            <option value="sleepshift">睡眠神經科學專科：生理嘆息煞車 × CBT-I 認知洗牌</option>
+          </select>
+        </div>
         <div class="builder-grid builder-grid-2">
           <div class="field-group">
-            <label class="field-label" for="input-custom-name">目標專家 / 診所名稱</label>
-            <input id="input-custom-name" class="field-input" type="text" value="陳志明物理治療中心" />
+            <label class="field-label" for="input-custom-name">目標診所 / 專家名稱</label>
+            <input id="input-custom-name" class="field-input" type="text" value="和氣堂註冊中醫診所" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="input-custom-price">入門定價 (HK$)</label>
-            <input id="input-custom-price" class="field-input" type="number" value="280" />
+            <label class="field-label" for="input-custom-price">定價 (HK$)</label>
+            <input id="input-custom-price" class="field-input" type="number" value="268" />
           </div>
         </div>
         <div class="field-group">
           <label class="field-label" for="input-custom-upsell">14 晚後抵扣之線下高價服務名稱</label>
-          <input id="input-custom-upsell" class="field-input" type="text" value="1 對 1 頸椎及自律神經深層評估" />
+          <input id="input-custom-upsell" class="field-input" type="text" value="註冊中醫初診把脈辨證療程" />
         </div>
         <div class="url-output-row">
           <div id="url-preview" class="url-preview"></div>
@@ -48,7 +54,7 @@
     </div>
   </aside>
 
-  <!-- Main Mobile App Shell -->
+  <!-- Main App Shell -->
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-wrap">
@@ -60,16 +66,30 @@
           <div id="brand-sub" class="brand-sub">香港都市人睡前 4 分鐘神經降頻系統</div>
         </div>
       </div>
-      <div class="header-actions">
-        <button id="btn-header-sos" class="icon-pill-btn" type="button">3AM 夜醒急救</button>
-      </div>
+      <button id="btn-header-sos" class="icon-pill-btn" type="button">3AM 夜醒急救</button>
     </header>
 
     <main id="app-main"></main>
   </div>
 
+  <!-- Eyes-Closed #030302 Zero-Glare Blackout Curtain (Double-Tap to Exit) -->
+  <div id="blackout-curtain" class="blackout-curtain is-hidden" role="dialog" aria-modal="true" aria-label="閉眼純黑熄屏保護模式">
+    <div class="blackout-top" id="blackout-session-title">睡前閉眼模式已啟動</div>
+    <div class="blackout-center">
+      <div id="blackout-dot" class="blackout-dot"></div>
+      <div id="blackout-phase" class="blackout-phase">請反轉電話蓋低，或合埋眼聽聲就可以</div>
+      <div id="blackout-hint" class="blackout-hint">全程無需望螢幕・播完將喺 8 秒內漸弱至靜音，唔會吵醒你</div>
+      <div id="blackout-timer" class="blackout-timer">04:00</div>
+    </div>
+    <div class="blackout-bottom">
+      <div id="blackout-exit-hint" class="blackout-exit-hint">連點螢幕兩下可返回畫面（防枕頭誤觸）</div>
+    </div>
+  </div>
+
   <div id="toast-banner" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="./modalities.js"></script>
+  <script src="./audio-engine.js"></script>
   <script src="./client-config.js"></script>
   <script src="./app.js"></script>
 </body>

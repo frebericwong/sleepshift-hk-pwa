@@ -1,8 +1,10 @@
-const CACHE_NAME = 'sleepshift-hk-v2';
+const CACHE_NAME = 'sleepshift-hk-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './modalities.js',
+  './audio-engine.js',
   './client-config.js',
   './app.js',
   './manifest.webmanifest',

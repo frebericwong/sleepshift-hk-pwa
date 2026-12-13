@@ -1,29 +1,25 @@
-# SleepShift HK（眠轉）× ExpertShift HK — 雙軌共用底座 PWA
+# SleepShift HK（眠轉）× ExpertShift HK — 專科級雙軌共用底座 PWA (v3)
 
-一套零後端依賴、零 App Store 30% 抽成、可直接部署上網嘅廣東話「14 晚神經降頻睡眠伴跑」PWA 微應用。
+一套分設 **三大獨立臨床專科體系**、專為真實睡前體驗設計（**蓋機純黑盲聽 ＋ 8 秒淡出靜音 ＋ 朝早補打卡**）嘅零後端 PWA 微應用。
 
-## 上線 3 步走清單 (Go-Live Checklist)
-
-### 1. 免費部署公開 HTTPS 網址（1 分鐘）
-- **方法 A（零 CLI 拖拽最快）**：直接將 `sleepshift-hk-pwa-deploy.zip` 拖入 **Cloudflare Pages**（Workers & Pages ➔ Create ➔ Pages ➔ Upload assets）或 **Vercel**，即出免費 `https://*.pages.dev` 網址。
-- **方法 B（GitHub Pages）**：Push 上 GitHub `main` branch，內置 `.github/workflows/deploy-pages.yml` 會自動部署成公開網址。
-
-### 2. 放入首 3 晚＋3AM 廣東話 MP3（可選但強烈建議）
-- 照 `workspace/ventures/2026-12-13_sleepshift-day1-to-3-cantonese-audio-scripts.md` 錄音，將 `day-01.mp3`、`day-02.mp3`、`day-03.mp3`、`sos-3am.mp3` 放入 `audio/` 資料夾，播放器會自動優先播真人聲（未放入前會自動用內置低頻療癒聲頻 ＋ 同步廣東話提詞字幕）。
-
-### 3. 開啟真金流（零後端 server 收 HK$238）
-1. 喺 Stripe Dashboard 開一條 **HK$238 Payment Link**（勾選 Apple Pay / 信用卡），將付款成功跳轉網址（Confirmation page ➔ Redirect）設為：`https://你的公開網址/?paid=1`。
-2. 打開 `client-config.js` 最頂部嘅 `LIVE_CHECKOUT_CONFIG`，將 `stripePaymentLink` 貼上去並把 `enabled` 改為 `true`，同時填入你嘅 `whatsappBusinessPhone`。
-3. 重新上載一次，收費牆就會正式導向 Stripe 實時收款並於付款後自動解鎖！
+## 三大獨立臨床底層體系（透過 `?modality=` 切換）
+1. **`sleepshift`（睡眠神經科學 × CBT-I）**：交感亢奮／前額葉反芻／晝夜節律 3 軸評估 ＋ 生理嘆息煞車 ＋ 認知洗牌。
+2. **`tcm`（香港註冊中醫專科）**：子午流注時辰（亥子/丑時/寅時）四診 ＋ 心神／肝氣／上熱下寒 3 軸評估 ＋ 神門・內關・安眠穴定位圖 ＋ **引火歸元丹田吐納**。
+3. **`physio`（香港註冊物理治療專科）**：睡姿痛症與上交叉代償評估 ＋ 枕下肌／胸式代償／神經警戒 3 軸評估 ＋ 枕窩擺位圖 ＋ **15% 微壓 PIR × 360° 下肋橫膈膜力學**。
 
 ---
 
-## 點樣一秒變身俾 Track A 客戶做專屬 Cold DM Demo？
-
-只需要喺網址後面加參數，系統會自動套用對方診所名稱、定價及抵扣療程，並透過 `&hidebar=1` 自動隱藏頂部 BDM 切換欄，變為純淨客戶品牌版：
+## 發送 Track A 客戶白標專屬 Link 公式
 
 ```text
-https://你的公開網址/?brand=physio&mode=b2b&name=陳志明物理治療中心&price=280&upsell=1對1頸椎及自律神經評估&hidebar=1
+# 中醫診所白標範例：
+https://你的公開網址/?brand=tcm&modality=tcm&mode=b2b&name=和氣堂中醫&price=268&upsell=初診把脈辨證療程&hidebar=1
+
+# 物理治療診所白標範例：
+https://你的公開網址/?brand=physio&modality=physio&mode=b2b&name=康健物理治療&price=280&upsell=1對1頸椎及筋膜評估&hidebar=1
 ```
 
-你亦可以直接打開網頁頂部嘅 **「⚡ 15 秒生成專屬客 Link」** 輸入對方名一鍵複製上述連結。
+## 上線收款設置
+1. 將本資料夾（或 `sleepshift-hk-pwa-deploy.zip`）部署至 GitHub Pages / Cloudflare Pages。
+2. 喺 Stripe 開設 Payment Link，將付款完成跳轉頁設為 `https://你的公開網址/?paid=1`。
+3. 喺 `client-config.js` 填入 `stripePaymentLink` 並把 `enabled` 改為 `true` 即可實時收款自動解鎖。

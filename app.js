@@ -1,9 +1,10 @@
-/* SleepShift HK / ExpertShift HK — Interactive Dual-Track PWA Application */
+/* SleepShift HK v3 — Clinical Multi-Modality Engine & Eyes-Closed Blackout Audio UX */
 
 (function () {
-  const { LIVE_CHECKOUT_CONFIG, AUDIO_SESSIONS, BRAND_PRESETS, QUIZ_CONTENT, resolveBrandConfig } =
-    window.SleepShiftConfig;
-  const STORAGE_KEY = 'sleepshift_hk_state_v1';
+  const MODALITIES = window.SleepShiftModalities;
+  const AUDIO = window.SleepShiftAudio;
+  const { LIVE_CHECKOUT_CONFIG, BRAND_PRESETS, resolveBrandConfig } = window.SleepShiftConfig;
+  const STORAGE_KEY = 'sleepshift_hk_v3_state';
 
   const resolved = resolveBrandConfig();
 
@@ -12,90 +13,44 @@
     hideBar: resolved.hideBar,
     builderOpen: false,
     view: 'landing', // 'landing' | 'quiz' | 'paywall' | 'practice'
-    quizStep: 0, // 0: pain, 1: trigger, 2: failed, 3: somatic + PDPO
+    practiceTab: 'tonight', // 'tonight' | 'syllabus' | 'morning'
+    quizStep: 0, // 0, 1, 2 (modality questions), 3 (checks + PDPO)
     answers: {
-      painIdx: null,
-      triggerIdx: null,
-      failedIdx: null,
-      somaticScores: [1, 1, 0],
+      q0: null,
+      q1: null,
+      q2: null,
+      checks: [1, 1, 0],
       pdpoAccepted: false
     },
     payMethod: 'Apple Pay / 信用卡',
     unlocked: false,
     completedNights: 0,
-    preState: '個腦好亂',
-    activeSessionId: 'day1', // 'day1' | 'day2' | 'day3' | 'sos'
-    sosMode: false,
-    pacerRunning: false,
+    morningLogs: [],
+    morningSpeed: '15 分鐘內入睡',
+    morningRefresh: 4,
+    activeSessionIndex: 0,
+    voiceEnabled: true,
     audioMuted: false,
-    audioSourceMode: 'synth', // 'mp3' | 'synth'
-    pacerRemainingSec: 240,
-    pacerPhaseIndex: 0
+    audioSourceMode: 'synth',
+    blackoutActive: false,
+    sessionRunning: false,
+    remainingSec: 240,
+    phaseIndex: 0,
+    cycleCount: 0,
+    lastTapMs: 0
   };
 
-  let pacerTimer = null;
+  let countdownInterval = null;
   let phaseTimeout = null;
-  let audioCtx = null;
-  let droneGain = null;
-  let droneOsc1 = null;
-  let droneOsc2 = null;
-  let mp3Player = null;
+  let countdownArmTimeout = null;
 
-  const SIGH_PHASES = [
-    {
-      cls: 'phase-inhale1',
-      durationMs: 3500,
-      title: '用鼻深吸氣（7 分滿）',
-      freq: 174
-    },
-    {
-      cls: 'phase-inhale2',
-      durationMs: 1500,
-      title: '鼻再短促補吸一口！',
-      freq: 196
-    },
-    {
-      cls: 'phase-exhale',
-      durationMs: 6000,
-      title: '用口慢慢長呼氣⋯⋯鬆晒啲膊頭',
-      freq: 130.8
-    }
-  ];
-
-  const SOS_PHASES = [
-    {
-      cls: 'phase-inhale1',
-      durationMs: 4000,
-      title: '鼻輕吸 4 秒',
-      freq: 146.8
-    },
-    {
-      cls: 'phase-hold',
-      durationMs: 7000,
-      title: '輕輕閉氣停頓 7 秒',
-      freq: 146.8
-    },
-    {
-      cls: 'phase-exhale',
-      durationMs: 8000,
-      title: '緩慢吐氣 8 秒⋯⋯沉落張床度',
-      freq: 110
-    }
-  ];
-
-  function getActiveSession() {
-    return AUDIO_SESSIONS.find((s) => s.id === state.activeSessionId) || AUDIO_SESSIONS[0];
+  function getModality() {
+    return MODALITIES[state.config.modality] || MODALITIES.sleepshift;
   }
 
-  function getActiveScriptCue(session, elapsedSec) {
-    const cues = session.scriptCues || [];
-    let current = session.summary || '';
-    for (let i = 0; i < cues.length; i += 1) {
-      if (elapsedSec >= cues[i].atSec) {
-        current = cues[i].text;
-      }
-    }
-    return current;
+  function getActiveSession() {
+    const mod = getModality();
+    return mod.sessions[state.activeSessionIndex] || mod.sessions[0];
   }
 
   function loadProgress() {
@@ -109,8 +64,11 @@
       if (typeof saved.unlocked === 'boolean') {
         state.unlocked = saved.unlocked;
       }
+      if (Array.isArray(saved.morningLogs)) {
+        state.morningLogs = saved.morningLogs.slice(-14);
+      }
     } catch (_err) {
-      // Ignore storage read issues in restricted previews
+      // Safe storage ignore
     }
   }
 
@@ -120,11 +78,12 @@
         STORAGE_KEY,
         JSON.stringify({
           completedNights: state.completedNights,
-          unlocked: state.unlocked
+          unlocked: state.unlocked,
+          morningLogs: state.morningLogs
         })
       );
     } catch (_err) {
-      // Ignore storage write issues in restricted previews
+      // Safe storage ignore
     }
   }
 
@@ -141,220 +100,119 @@
     }, 2600);
   }
 
-  function computeHyperarousalScore() {
-    const painScore =
-      state.answers.painIdx !== null
-        ? QUIZ_CONTENT.painOptions[state.answers.painIdx].baseScore
-        : 26;
-    const triggerScore =
-      state.answers.triggerIdx !== null
-        ? QUIZ_CONTENT.triggerOptions[state.answers.triggerIdx].baseScore
-        : 15;
-    const failedScore =
-      state.answers.failedIdx !== null
-        ? QUIZ_CONTENT.failedOptions[state.answers.failedIdx].baseScore
-        : 12;
-    const somaticSum = state.answers.somaticScores.reduce((acc, v) => acc + v * 5, 0);
-    return Math.min(94, Math.max(58, painScore + triggerScore + failedScore + somaticSum));
+  function formatMMSS(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
   }
 
-  function stopMp3Player() {
-    if (mp3Player) {
-      mp3Player.pause();
-      mp3Player.currentTime = 0;
-    }
-  }
-
-  function initOrResumeSynthAudio() {
-    if (state.audioMuted) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!audioCtx) {
-      audioCtx = new AudioCtx();
-      droneGain = audioCtx.createGain();
-      droneGain.gain.value = 0.001;
-
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 340;
-
-      droneOsc1 = audioCtx.createOscillator();
-      droneOsc1.type = 'sine';
-      droneOsc1.frequency.value = 130.8;
-
-      droneOsc2 = audioCtx.createOscillator();
-      droneOsc2.type = 'triangle';
-      droneOsc2.frequency.value = 196;
-
-      const subGain = audioCtx.createGain();
-      subGain.gain.value = 0.18;
-
-      droneOsc1.connect(filter);
-      droneOsc2.connect(subGain);
-      subGain.connect(filter);
-      filter.connect(droneGain);
-      droneGain.connect(audioCtx.destination);
-
-      droneOsc1.start();
-      droneOsc2.start();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-    if (droneGain && audioCtx && state.audioSourceMode === 'synth') {
-      droneGain.gain.setTargetAtTime(0.06, audioCtx.currentTime, 0.35);
-    }
-  }
-
-  function updateAudioTone(freq) {
-    if (mp3Player && state.audioSourceMode === 'mp3') {
-      mp3Player.muted = state.audioMuted;
-      if (droneGain && audioCtx) {
-        droneGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-      }
-      return;
-    }
-    if (!audioCtx || !droneOsc1 || !droneGain) return;
-    if (state.audioMuted || !state.pacerRunning) {
-      droneGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.25);
-      return;
-    }
-    droneOsc1.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.45);
-    droneOsc2.frequency.setTargetAtTime(freq * 1.5, audioCtx.currentTime, 0.45);
-    droneGain.gain.setTargetAtTime(0.065, audioCtx.currentTime, 0.3);
-  }
-
-  function tryStartSessionAudio(session) {
-    if (state.audioMuted) return;
-    if (!mp3Player) {
-      mp3Player = new Audio();
-      mp3Player.preload = 'none';
-    }
-    stopMp3Player();
-    mp3Player.src = session.audioSrc;
-    mp3Player.muted = state.audioMuted;
-
-    const playPromise = mp3Player.play();
-    if (playPromise && typeof playPromise.then === 'function') {
-      playPromise
-        .then(() => {
-          state.audioSourceMode = 'mp3';
-          if (droneGain && audioCtx) {
-            droneGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-          }
-          const srcLabel = document.getElementById('audio-source-badge');
-          if (srcLabel) srcLabel.textContent = '🎧 廣東話真人錄音播放中';
-        })
-        .catch(() => {
-          state.audioSourceMode = 'synth';
-          initOrResumeSynthAudio();
-        });
-    } else {
-      state.audioSourceMode = 'synth';
-      initOrResumeSynthAudio();
-    }
-  }
-
-  function stopPacer(resetTime) {
-    state.pacerRunning = false;
-    window.clearInterval(pacerTimer);
+  function stopSession(exitBlackout) {
+    state.sessionRunning = false;
+    window.clearInterval(countdownInterval);
     window.clearTimeout(phaseTimeout);
-    stopMp3Player();
-    if (droneGain && audioCtx) {
-      droneGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-    }
-    if (resetTime) {
-      const session = getActiveSession();
-      state.pacerRemainingSec = session.durationSec;
-      state.pacerPhaseIndex = 0;
+    window.clearTimeout(countdownArmTimeout);
+    AUDIO.stopImmediate();
+    if (exitBlackout) {
+      state.blackoutActive = false;
+      const curtain = document.getElementById('blackout-curtain');
+      if (curtain) curtain.classList.add('is-hidden');
     }
   }
 
-  function runPacerPhase() {
-    if (!state.pacerRunning) return;
+  function runNextPhase() {
+    if (!state.sessionRunning) return;
     const session = getActiveSession();
-    const phases = session.pacerMode === 'sos478' ? SOS_PHASES : SIGH_PHASES;
-    const phase = phases[state.pacerPhaseIndex % phases.length];
+    const phases = session.phases;
+    const phase = phases[state.phaseIndex % phases.length];
 
-    const orb = document.getElementById('breathing-orb');
-    const instrEl = document.getElementById('pacer-instruction');
-    const captionEl = document.getElementById('pacer-caption');
+    const isFirstCycle = state.cycleCount === 0;
+    const speakEveryCycle = state.cycleCount < 3; // Repeat spoken cue for first 3 cycles, then purely serene ear-cues!
+    AUDIO.playPhaseCue(phase, isFirstCycle, speakEveryCycle);
 
-    if (orb) orb.className = 'orb-core ' + phase.cls;
-    if (instrEl) instrEl.textContent = phase.title;
-    if (captionEl) {
-      const elapsed = session.durationSec - state.pacerRemainingSec;
-      captionEl.textContent = getActiveScriptCue(session, elapsed);
+    const phaseEl = document.getElementById('blackout-phase');
+    const dotEl = document.getElementById('blackout-dot');
+    if (phaseEl) phaseEl.textContent = phase.label;
+    if (dotEl) {
+      const expand = phase.type === 'inhale' || phase.type === 'topup';
+      dotEl.classList.toggle('is-expand', expand);
     }
-
-    updateAudioTone(phase.freq);
 
     phaseTimeout = window.setTimeout(() => {
-      if (!state.pacerRunning) return;
-      state.pacerPhaseIndex = (state.pacerPhaseIndex + 1) % phases.length;
-      runPacerPhase();
+      if (!state.sessionRunning) return;
+      state.phaseIndex += 1;
+      if (state.phaseIndex % phases.length === 0) {
+        state.cycleCount += 1;
+      }
+      runNextPhase();
     }, phase.durationMs);
   }
 
-  function startPacer() {
+  function startEyesClosedSession() {
     const session = getActiveSession();
-    state.audioSourceMode = 'synth';
-    initOrResumeSynthAudio();
-    tryStartSessionAudio(session);
-    state.pacerRunning = true;
-    state.pacerPhaseIndex = 0;
-    runPacerPhase();
+    stopSession(false);
 
-    window.clearInterval(pacerTimer);
-    pacerTimer = window.setInterval(() => {
-      if (!state.pacerRunning) return;
-      state.pacerRemainingSec = Math.max(0, state.pacerRemainingSec - 1);
-      const timerEl = document.getElementById('pacer-timer');
-      if (timerEl) {
-        const m = String(Math.floor(state.pacerRemainingSec / 60)).padStart(2, '0');
-        const s = String(state.pacerRemainingSec % 60).padStart(2, '0');
-        timerEl.textContent = `${m}:${s}`;
-      }
-      const captionEl = document.getElementById('pacer-caption');
-      if (captionEl) {
-        const elapsed = session.durationSec - state.pacerRemainingSec;
-        captionEl.textContent = getActiveScriptCue(session, elapsed);
-      }
-      if (state.pacerRemainingSec === 0) {
-        stopPacer(true);
-        showToast('神經降頻引導完成！而家可以打卡記錄');
-        renderView();
+    state.blackoutActive = true;
+    state.sessionRunning = true;
+    state.remainingSec = session.durationSec;
+    state.phaseIndex = 0;
+    state.cycleCount = 0;
+
+    const curtain = document.getElementById('blackout-curtain');
+    const titleEl = document.getElementById('blackout-session-title');
+    const phaseEl = document.getElementById('blackout-phase');
+    const hintEl = document.getElementById('blackout-hint');
+    const timerEl = document.getElementById('blackout-timer');
+
+    if (titleEl) titleEl.textContent = session.title;
+    if (phaseEl) phaseEl.textContent = '3 秒後開始導引，請反轉電話並合埋眼…';
+    if (hintEl) hintEl.textContent = '全程唔使望螢幕・播完會自動漸弱至靜音';
+    if (timerEl) timerEl.textContent = formatMMSS(state.remainingSec);
+    if (curtain) curtain.classList.remove('is-hidden');
+
+    AUDIO.setOptions({ muted: state.audioMuted, voiceEnabled: state.voiceEnabled });
+    AUDIO.startSessionAudio(session.audioSrc, (mode) => {
+      state.audioSourceMode = mode;
+    });
+
+    countdownArmTimeout = window.setTimeout(() => {
+      if (!state.sessionRunning) return;
+      runNextPhase();
+    }, 2800);
+
+    countdownInterval = window.setInterval(() => {
+      if (!state.sessionRunning) return;
+      state.remainingSec = Math.max(0, state.remainingSec - 1);
+      if (timerEl) timerEl.textContent = formatMMSS(state.remainingSec);
+
+      if (state.remainingSec === 0) {
+        state.sessionRunning = false;
+        window.clearInterval(countdownInterval);
+        window.clearTimeout(phaseTimeout);
+        if (phaseEl) phaseEl.textContent = '導引已完成，聲頻正緩慢淡出至靜音…';
+        if (hintEl) hintEl.textContent = '唔使起身打卡住，安心瞓啦，聽朝醒先記錄';
+        // Fade gracefully to zero without bright popup or sound alert!
+        AUDIO.fadeOutToSilence(() => {
+          if (phaseEl) phaseEl.textContent = '靜音待機中・晚安';
+        });
       }
     }, 1000);
-    renderView();
-  }
-
-  function selectSession(sessionId) {
-    stopPacer(false);
-    state.activeSessionId = sessionId;
-    const session = getActiveSession();
-    state.pacerRemainingSec = session.durationSec;
-    state.pacerPhaseIndex = 0;
-
-    const shouldBeSos = sessionId === 'sos';
-    state.sosMode = shouldBeSos;
-    document.body.classList.toggle('sos-mode', shouldBeSos);
-    renderHeader();
-    renderView();
   }
 
   function buildCustomDemoUrl() {
+    const modSelect = document.getElementById('input-custom-modality');
     const nameInput = document.getElementById('input-custom-name');
     const priceInput = document.getElementById('input-custom-price');
     const upsellInput = document.getElementById('input-custom-upsell');
 
-    const name = nameInput && nameInput.value.trim() ? nameInput.value.trim() : '陳志明物理治療中心';
-    const price = priceInput && priceInput.value.trim() ? priceInput.value.trim() : '280';
-    const upsell = upsellInput && upsellInput.value.trim() ? upsellInput.value.trim() : '1 對 1 頸椎及自律神經評估';
+    const modality = modSelect ? modSelect.value : 'tcm';
+    const name = nameInput && nameInput.value.trim() ? nameInput.value.trim() : '和氣堂註冊中醫診所';
+    const price = priceInput && priceInput.value.trim() ? priceInput.value.trim() : '268';
+    const upsell = upsellInput && upsellInput.value.trim() ? upsellInput.value.trim() : '註冊中醫初診把脈辨證療程';
 
     const baseUrl = window.location.origin === 'null' ? './index.html' : window.location.origin + window.location.pathname;
     const qs = new URLSearchParams({
-      brand: 'physio',
+      brand: modality,
+      modality,
       mode: 'b2b',
       name,
       price,
@@ -365,11 +223,12 @@
   }
 
   function applyPreset(presetKey) {
-    stopPacer(true);
-    state.sosMode = false;
-    state.activeSessionId = 'day1';
-    document.body.classList.remove('sos-mode');
+    stopSession(true);
     state.config = Object.assign({}, BRAND_PRESETS[presetKey]);
+    state.answers = { q0: null, q1: null, q2: null, checks: [1, 1, 0], pdpoAccepted: false };
+    state.quizStep = 0;
+    state.activeSessionIndex = 0;
+    state.view = 'landing';
     renderTopBar();
     renderHeader();
     renderView();
@@ -389,115 +248,138 @@
       btn.classList.toggle('is-active', state.config.key === k && !state.builderOpen);
     });
 
-    const toggleBuilderBtn = document.getElementById('btn-toggle-builder');
-    if (toggleBuilderBtn) {
-      toggleBuilderBtn.classList.toggle('is-active', state.builderOpen);
-    }
+    const toggleBtn = document.getElementById('btn-toggle-builder');
+    if (toggleBtn) toggleBtn.classList.toggle('is-active', state.builderOpen);
 
     const drawer = document.getElementById('builder-drawer');
-    if (drawer) {
-      drawer.classList.toggle('is-open', state.builderOpen);
-    }
+    if (drawer) drawer.classList.toggle('is-open', state.builderOpen);
 
     const urlPreview = document.getElementById('url-preview');
-    if (urlPreview) {
-      urlPreview.textContent = buildCustomDemoUrl();
-    }
+    if (urlPreview) urlPreview.textContent = buildCustomDemoUrl();
   }
 
   function renderHeader() {
     const nameEl = document.getElementById('brand-name');
     const subEl = document.getElementById('brand-sub');
-    const sosBtn = document.getElementById('btn-header-sos');
     if (nameEl) nameEl.textContent = state.config.brandName;
     if (subEl) subEl.textContent = state.config.subtitle;
-    if (sosBtn) {
-      sosBtn.classList.toggle('is-sos', state.sosMode);
-      sosBtn.textContent = state.sosMode ? '退出夜間防藍光' : '3AM 夜醒急救';
-    }
   }
 
   function renderLanding() {
+    const mod = getModality();
     const isB2B = state.config.mode === 'b2b';
+
     return `
-      <section class="surface-card" aria-label="睡眠評估首頁">
-        <span class="section-kicker">${state.config.expertTitle}</span>
+      <section class="surface-card" aria-label="專科首頁">
+        <span class="section-kicker">${state.config.expertTitle} ・ ${mod.badge}</span>
         <h1 class="hero-title">${state.config.landingHook}</h1>
         <p class="hero-desc">${state.config.landingSub}</p>
 
-        <ul class="meta-list">
-          <li class="meta-item"><span class="meta-dot">•</span><span>60 秒評估出你嘅交感神經緊繃盲點</span></li>
-          <li class="meta-item"><span class="meta-dot">•</span><span>每晚 4 分鐘廣東話生理嘆息實戰導引（唔使睇英文冥想）</span></li>
-          <li class="meta-item"><span class="meta-dot">•</span><span>內置凌晨 3 點零藍光急救掣 ＋ 每晚 WhatsApp 貼心提醒</span></li>
-          ${
-            isB2B
-              ? `<li class="meta-item"><span class="meta-dot">•</span><span>完成 14 晚伴跑可全額抵扣 <strong>${state.config.upsellTitle}</strong> 費用</span></li>`
-              : ''
-          }
-        </ul>
+        <div class="workflow-grid" aria-label="真實睡前無螢幕流程">
+          ${mod.workflowSteps
+            .map(
+              (w) => `
+            <div class="workflow-item">
+              <div class="workflow-num">STEP ${w.step}</div>
+              <div class="workflow-title">${w.title}</div>
+              <div class="workflow-desc">${w.desc}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
 
         <button id="btn-start-quiz" class="btn-primary" type="button">
-          立即開始 60 秒免費睡眠神經評估
+          開始 60 秒免費專科睡眠測評（附三維分析報告）
         </button>
 
         ${
           state.unlocked
-            ? `<button id="btn-jump-practice" class="btn-secondary" type="button">已解鎖課程：直接進入第 ${Math.min(14, state.completedNights + 1)} 晚練習 (${state.completedNights}/14)</button>`
+            ? `<button id="btn-jump-practice" class="btn-secondary" type="button">已開通療程：進入今晚導引／朝早補打卡 (${state.completedNights}/14)</button>`
             : ''
         }
       </section>
-      <p class="compliance-foot">本系統屬日常睡前放鬆習慣與呼吸節律輔助工具，非醫療診斷或藥物治療；私隱資料依香港《個人資料（私隱）條例》嚴格加密處理。</p>
+
+      <section class="surface-card" aria-label="臨床機制與三維柱石">
+        <span class="section-kicker">臨床方法論・非泛泛冥想音樂</span>
+        <h2 class="section-heading">${mod.methodologyTitle}</h2>
+        <p class="hero-desc">${mod.methodologyDesc}</p>
+        <div class="pillars-stack">
+          ${mod.pillars
+            .map(
+              (p) => `
+            <div class="pillar-row">
+              <div class="pillar-title">${p.title}</div>
+              <div class="pillar-desc">${p.desc}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="surface-card" aria-label="14晚結構化課綱">
+        <span class="section-kicker">三階段循序漸進</span>
+        <h2 class="section-heading">14 晚系統化完整課綱預覽</h2>
+        ${mod.curriculumPhases
+          .map(
+            (ph) => `
+          <div class="syllabus-phase">
+            <div class="syllabus-phase-head">
+              <div class="syllabus-phase-title">${ph.phase}</div>
+              <div class="syllabus-phase-goal">${ph.goal}</div>
+            </div>
+            <ul class="syllabus-list">
+              ${ph.nights.map((n) => `<li class="syllabus-item">${n}</li>`).join('')}
+            </ul>
+          </div>
+        `
+          )
+          .join('')}
+        ${
+          isB2B
+            ? `<div class="o2o-voucher-box"><div class="o2o-title">🎁 ${state.config.brandName} O2O 銜接保障</div><div class="o2o-desc">完成 14 晚系統訓練後，自動解鎖 <strong>HK$${state.config.price} 現金券</strong>，全額抵扣「${state.config.upsellTitle}」費用。</div></div>`
+            : ''
+        }
+      </section>
+
+      <section class="surface-card" aria-label="常見問題">
+        <span class="section-kicker">真實使用解答</span>
+        <h2 class="section-heading">常見臨床與操作疑問</h2>
+        ${mod.faqs
+          .map(
+            (f, i) => `
+          <details class="faq-item" ${i === 0 ? 'open' : ''}>
+            <summary>${f.q}</summary>
+            <div class="faq-answer">${f.a}</div>
+          </details>
+        `
+          )
+          .join('')}
+      </section>
+
+      <p class="compliance-foot">合規聲明：本系統為日常睡眠習慣、呼吸節律與經絡／筋膜自我鬆弛輔助工具，非醫療診斷、中藥處方或西藥治療。資料依香港《個人資料（私隱）條例》嚴格加密處理。</p>
     `;
   }
 
   function renderQuiz() {
+    const mod = getModality();
     const step = state.quizStep;
     const pct = ((step + 1) / 4) * 100;
 
-    let bodyHtml = '';
-    if (step === 0) {
-      bodyHtml = `
-        <span class="section-kicker">第 1 題（共 4 步）</span>
-        <h1 class="section-heading">最近最困擾你嘅睡眠狀況係邊一種？</h1>
+    let inner = '';
+    if (step < 3) {
+      const qObj = mod.questions[step];
+      const answerKey = `q${step}`;
+      inner = `
+        <span class="section-kicker">${qObj.kicker}</span>
+        <h1 class="section-heading">${qObj.title}</h1>
+        <div class="why-ask-note"><strong>問診原意：</strong>${qObj.whyAsk}</div>
         <div class="options-stack">
-          ${QUIZ_CONTENT.painOptions
+          ${qObj.options
             .map(
               (opt, idx) => `
-            <button id="opt-pain-${idx}" class="option-btn ${state.answers.painIdx === idx ? 'is-selected' : ''}" data-quiz-pain="${idx}" type="button">
-              <span>${opt.label}</span>
-              <span class="option-mark">✓</span>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      `;
-    } else if (step === 1) {
-      bodyHtml = `
-        <span class="section-kicker">第 2 題（共 4 步）</span>
-        <h1 class="section-heading">臨瞓前通常係咩令你個神經落唔到閘？</h1>
-        <div class="options-stack">
-          ${QUIZ_CONTENT.triggerOptions
-            .map(
-              (opt, idx) => `
-            <button id="opt-trigger-${idx}" class="option-btn ${state.answers.triggerIdx === idx ? 'is-selected' : ''}" data-quiz-trigger="${idx}" type="button">
-              <span>${opt.label}</span>
-              <span class="option-mark">✓</span>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      `;
-    } else if (step === 2) {
-      bodyHtml = `
-        <span class="section-kicker">第 3 題（共 4 步）</span>
-        <h1 class="section-heading">之前有冇試過以下方法但覺得無用？</h1>
-        <div class="options-stack">
-          ${QUIZ_CONTENT.failedOptions
-            .map(
-              (opt, idx) => `
-            <button id="opt-failed-${idx}" class="option-btn ${state.answers.failedIdx === idx ? 'is-selected' : ''}" data-quiz-failed="${idx}" type="button">
+            <button id="quiz-opt-${idx}" class="option-btn ${state.answers[answerKey] === idx ? 'is-selected' : ''}" data-qstep="${step}" data-qidx="${idx}" type="button">
               <span>${opt.label}</span>
               <span class="option-mark">✓</span>
             </button>
@@ -507,20 +389,20 @@
         </div>
       `;
     } else {
-      bodyHtml = `
-        <span class="section-kicker">第 4 步・身體基線核對</span>
-        <h1 class="section-heading">最後 3 秒身體訊號核對，即刻生成個人報告</h1>
+      inner = `
+        <span class="section-kicker">臨床問診 4 / 4・夜間訊號核對</span>
+        <h1 class="section-heading">最後核對 3 項夜間身體表現，即出三維評估報告</h1>
         <div class="options-stack">
-          ${QUIZ_CONTENT.somaticQuestions
-            .map((q, qIdx) => {
-              const cur = state.answers.somaticScores[qIdx];
+          ${mod.checks
+            .map((chk, cIdx) => {
+              const cur = state.answers.checks[cIdx];
               return `
                 <div class="somatic-row">
-                  <div class="somatic-question">${q}</div>
+                  <div class="somatic-question">${chk}</div>
                   <div class="tri-toggle">
-                    <button id="somatic-${qIdx}-2" class="tri-btn ${cur === 2 ? 'is-active' : ''}" data-somatic="${qIdx}:2" type="button">成日係</button>
-                    <button id="somatic-${qIdx}-1" class="tri-btn ${cur === 1 ? 'is-active' : ''}" data-somatic="${qIdx}:1" type="button">有時</button>
-                    <button id="somatic-${qIdx}-0" class="tri-btn ${cur === 0 ? 'is-active' : ''}" data-somatic="${qIdx}:0" type="button">唔係</button>
+                    <button class="tri-btn ${cur === 2 ? 'is-active' : ''}" data-chk="${cIdx}:2" type="button">成日係</button>
+                    <button class="tri-btn ${cur === 1 ? 'is-active' : ''}" data-chk="${cIdx}:1" type="button">有時</button>
+                    <button class="tri-btn ${cur === 0 ? 'is-active' : ''}" data-chk="${cIdx}:0" type="button">唔係</button>
                   </div>
                 </div>
               `;
@@ -530,34 +412,32 @@
 
         <label class="consent-box" for="chk-pdpo-consent">
           <input id="chk-pdpo-consent" type="checkbox" ${state.answers.pdpoAccepted ? 'checked' : ''} />
-          <span>本人同意《收集個人資料聲明》(PDPO)，上述評估作答僅用於即時計算本人之「夜間神經亢奮指數」及個人化睡眠練習建議。</span>
+          <span>本人同意《收集個人資料聲明》(PDPO)，上述問卷僅用於即時演算本人之三維睡眠評估分型及個人化伴跑方案。</span>
         </label>
 
         <button id="btn-submit-quiz" class="btn-primary" type="button" ${state.answers.pdpoAccepted ? '' : 'disabled'}>
-          生成我嘅睡眠神經評估報告
+          生成三維專科評估報告與專屬方案
         </button>
       `;
     }
 
     return `
-      <section class="surface-card" aria-label="睡眠評估問題">
+      <section class="surface-card" aria-label="專科問診流程">
         <div class="progress-meta">
-          <span>進度 ${step + 1} / 4</span>
+          <span>${mod.shortName} ・ 進度 ${step + 1} / 4</span>
           <button id="btn-quiz-back" class="icon-pill-btn" type="button">返回上一步</button>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width: ${pct}%"></div>
         </div>
-        ${bodyHtml}
+        ${inner}
       </section>
     `;
   }
 
   function renderPaywall() {
-    const score = computeHyperarousalScore();
-    const painObj = QUIZ_CONTENT.painOptions[state.answers.painIdx ?? 0];
-    const trigObj = QUIZ_CONTENT.triggerOptions[state.answers.triggerIdx ?? 0];
-    const failObj = QUIZ_CONTENT.failedOptions[state.answers.failedIdx ?? 0];
+    const mod = getModality();
+    const diag = mod.diagnose(state.answers);
     const isB2B = state.config.mode === 'b2b';
     const isLivePay =
       LIVE_CHECKOUT_CONFIG.enabled &&
@@ -566,35 +446,76 @@
     const methods = ['Apple Pay / 信用卡', 'PayMe', 'FPS 轉數快'];
 
     return `
-      <section class="surface-card" aria-label="評估結果與專屬方案">
+      <section class="surface-card" aria-label="三維評估報告與專屬方案">
         <div class="score-banner">
           <div>
-            <div class="section-kicker">你的夜間交感神經亢奮指數</div>
-            <div class="score-value">${score}<span class="score-unit"> / 100</span></div>
+            <div class="section-kicker">${mod.shortName}・綜合評估指數</div>
+            <div class="score-value">${diag.totalScore}<span class="score-unit"> / 100</span></div>
           </div>
-          <span class="score-badge">${score >= 78 ? '偏高警戒・急需降頻' : '中度亢奮・易受干擾'}</span>
+          <div style="text-align: right;">
+            <span class="syndrome-badge">${diag.syndromeName}</span>
+            <div class="field-label" style="margin-top: 4px;">${diag.badgeText}</div>
+          </div>
         </div>
 
-        <h1 class="section-heading">
-          專為解決你「${painObj.mirrorTag}」及「${trigObj.mirrorTag}」嘅 14 晚睡前 4 分鐘神經降頻計劃
-        </h1>
+        <div class="axis-meter-list" aria-label="三維指標剖析">
+          <div class="sub-heading">三維指標剖析（決定你今晚做法）</div>
+          ${diag.axisScores
+            .map(
+              (ax) => `
+            <div class="axis-row">
+              <div class="axis-head">
+                <span>${ax.label}</span>
+                <span class="axis-num">${ax.value} / 100</span>
+              </div>
+              <div class="axis-meter-track">
+                <div class="axis-meter-fill" style="width: ${ax.value}%"></div>
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+
+        <h1 class="section-heading">${diag.mirrorTitle}</h1>
 
         <div class="mirror-quote">
-          <span class="mirror-highlight">點解之前唔見效？</span> ${failObj.mirrorText}
+          <strong>點解過往方法未能斷尾？</strong><br/>
+          ${diag.mirrorWhyFailed}
         </div>
 
-        <ul class="meta-list">
-          <li class="meta-item"><span class="meta-dot">✓</span><span><strong>14 晚廣東話 4 分鐘生理嘆息引導</strong>（每晚只需 240 秒幫迷走神經減速）</span></li>
-          <li class="meta-item"><span class="meta-dot">✓</span><span><strong>3AM 夜醒零藍光急救掣</strong>（凌晨醒咗 1 撳即跟呼吸，唔再越睇鐘越精神）</span></li>
-          <li class="meta-item"><span class="meta-dot">✓</span><span><strong>每晚 22:30 WhatsApp 溫柔提你放低手機</strong>（一撳連結即入練習，零額外 App 負擔）</span></li>
-        </ul>
+        <div class="tip-box">
+          <strong>專業日間配合建議：</strong>${diag.daytimeTip}
+        </div>
+
+        <div class="surface-elevated">
+          <div class="sub-heading" style="margin-bottom: 8px;">價值與效用對比</div>
+          <table class="value-table">
+            <thead>
+              <tr><th>方案類型</th><th>參考費用</th><th>實際體驗差異</th></tr>
+            </thead>
+            <tbody>
+              ${diag.valueAnchors
+                .map(
+                  (v, idx) => `
+                <tr>
+                  <td>${v.label}</td>
+                  <td>${idx === diag.valueAnchors.length - 1 ? `HK$${state.config.price}` : v.cost}</td>
+                  <td>${v.note}</td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
 
         ${
           isB2B
             ? `
           <div class="o2o-voucher-box">
-            <div class="o2o-title">🎁 ${state.config.brandName} 專屬完成回贈</div>
-            <div class="o2o-desc">完成 14 晚打卡後，系統自動發放 <strong>HK$${state.config.price} 現金抵扣券</strong>，全額扣減預約「${state.config.upsellTitle}（原價 HK$${state.config.upsellOriginalPrice}）」費用！</div>
+            <div class="o2o-title">🎁 ${state.config.brandName} 14 晚全額抵扣承諾</div>
+            <div class="o2o-desc">完成 14 晚系統打卡，即發放 <strong>HK$${state.config.price} 現金券</strong>，全額抵扣預約「${state.config.upsellTitle}（原價 HK$${state.config.upsellOriginalPrice}）」費用！</div>
           </div>
         `
             : ''
@@ -602,17 +523,17 @@
 
         <div class="price-block">
           <div>
-            <div class="section-kicker">14 晚完整通行證（首月任用 3AM 急救庫）</div>
+            <div class="section-kicker">14 晚完整伴跑系統（含蓋機語音引導＋夜醒急救）</div>
             <div class="price-main">HK$${state.config.price}</div>
           </div>
           <div class="price-note">
-            約每日 HK$${Math.round(state.config.price / 14)}<br/>
-            ${isB2B ? '無任何隱藏自動扣款' : `次月可選自願續訂 HK$${state.config.renewalPrice}/月`}
+            每日僅約 HK$${Math.round(state.config.price / 14)}<br/>
+            ${isB2B ? '無任何自動續訂扣款' : `次月可選自願續訂 HK$${state.config.renewalPrice}/月`}
           </div>
         </div>
 
         <div class="field-group">
-          <span class="field-label">選擇香港本地即時付款方式：</span>
+          <span class="field-label">選擇香港即時付款方式：</span>
           <div class="pay-methods">
             ${methods
               .map(
@@ -627,98 +548,127 @@
         <button id="btn-unlock-demo" class="btn-primary" type="button">
           ${
             isLivePay
-              ? `立即以 ${state.payMethod} 付款 HK$${state.config.price} 解鎖`
-              : '立即解鎖第 1 晚練習（Demo 免付費一鍵體驗）'
+              ? `立即以 ${state.payMethod} 付款 HK$${state.config.price} 開通`
+              : '立即開通今晚 10 秒準備 ＋ 蓋機閉眼導引（Demo 一鍵體驗）'
           }
         </button>
 
-        <button id="btn-retake-quiz" class="btn-secondary" type="button">
-          重新測試選項
-        </button>
+        <button id="btn-retake-quiz" class="btn-secondary" type="button">重新填寫問診選項</button>
       </section>
-      <p class="compliance-foot">7 日無條件滿意保證｜本產品屬日常身心放鬆與呼吸訓練工具，不作任何醫療診斷或替代醫生處方藥物之用途。</p>
     `;
   }
 
   function renderPractice() {
-    const currentNight = Math.min(14, state.completedNights + 1);
+    const mod = getModality();
+    const session = getActiveSession();
+    const curNight = Math.min(14, state.completedNights + 1);
     const isFinished = state.completedNights >= 14;
     const isB2B = state.config.mode === 'b2b';
-    const session = getActiveSession();
-    const mm = String(Math.floor(state.pacerRemainingSec / 60)).padStart(2, '0');
-    const ss = String(state.pacerRemainingSec % 60).padStart(2, '0');
 
-    const cells = Array.from({ length: 14 }, (_, i) => {
-      const n = i + 1;
-      const done = n <= state.completedNights;
-      const current = !isFinished && n === currentNight;
-      return `<div class="night-cell ${done ? 'is-done' : ''} ${current ? 'is-current' : ''}">N${n}${done ? ' ✓' : ''}</div>`;
-    }).join('');
+    let tabHtml = '';
 
-    return `
-      <section class="surface-card" aria-label="14 晚睡眠降頻練習區">
-        <div class="progress-meta">
-          <span class="section-kicker">${state.sosMode ? '🚨 3AM 夜醒零藍光急救模式' : `Wave 1 錄音課節（總進度 ${state.completedNights}/14 晚）`}</span>
-          <button id="btn-toggle-mute" class="icon-pill-btn" type="button">${state.audioMuted ? '🔇 靜音中' : '🔊 療癒聲頻開啟'}</button>
-        </div>
-
-        <div class="state-chips" aria-label="切換今晚練習音軌">
-          ${AUDIO_SESSIONS.map(
-            (s) => `
-            <button id="session-tab-${s.id}" class="state-chip ${state.activeSessionId === s.id ? 'is-active' : ''}" data-session="${s.id}" type="button">${s.shortLabel}</button>
+    if (state.practiceTab === 'tonight') {
+      tabHtml = `
+        <div class="state-chips" aria-label="選擇今晚專科音軌">
+          ${mod.sessions
+            .map(
+              (s, idx) => `
+            <button class="state-chip ${state.activeSessionIndex === idx ? 'is-active' : ''}" data-session-idx="${idx}" type="button">${s.shortLabel}</button>
           `
-          ).join('')}
+            )
+            .join('')}
         </div>
 
         <h1 class="section-heading">${session.title}</h1>
+        <p class="hero-desc" style="font-size: 0.875rem;">${session.summary}</p>
 
-        <div>
-          <div class="field-label" style="margin-bottom: 6px;">開始前，你而家身體邊度最繃緊？</div>
+        <div class="prep-diagram-box">
+          <div class="sub-heading">睡前 10 秒定位圖解（做完就唔使再望電話）</div>
+          ${mod.prepSvg}
+          <ol class="prep-steps-list">
+            ${mod.prepSteps.map((st) => `<li>${st}</li>`).join('')}
+          </ol>
+        </div>
+
+        <div class="audio-ctrl-row">
+          <button id="btn-preview-sound" class="btn-secondary btn-compact" type="button" style="flex:1;">🔊 試聽 5 秒聲景＋粵語音量</button>
+          <button id="btn-toggle-voice" class="icon-pill-btn" type="button">${state.voiceEnabled ? '🗣️ 粵語導引：開' : '🗣️ 粵語導引：關（純音）'}</button>
+          <button id="btn-toggle-mute" class="icon-pill-btn" type="button">${state.audioMuted ? '🔇 靜音中' : '🔊 有聲'}</button>
+        </div>
+
+        <button id="btn-start-blackout" class="btn-primary" type="button">
+          🌙 開始今晚閉眼導引（3 秒後自動純黑・可反轉電話）
+        </button>
+
+        <p class="compliance-foot">提示：倒數完畢後系統會喺 8 秒內自動淡出靜音並保持熄屏保護，絕對唔會彈窗或響鈴整醒你；請於聽朝醒來再點「☀️ 朝早補打卡」。</p>
+      `;
+    } else if (state.practiceTab === 'syllabus') {
+      tabHtml = `
+        <h1 class="section-heading">${mod.shortName} — 14 晚完整進度課綱</h1>
+        <p class="hero-desc" style="font-size: 0.8125rem;">已完成 ${state.completedNights} / 14 晚。Wave 1 已內置 N1–N3 與夜醒急救音軌，可切回「🌙 今晚導引」隨時播放。</p>
+        ${mod.curriculumPhases
+          .map(
+            (ph) => `
+          <div class="syllabus-phase">
+            <div class="syllabus-phase-head">
+              <div class="syllabus-phase-title">${ph.phase}</div>
+              <div class="syllabus-phase-goal">${ph.goal}</div>
+            </div>
+            <ul class="syllabus-list">
+              ${ph.nights.map((n) => `<li class="syllabus-item">${n}</li>`).join('')}
+            </ul>
+          </div>
+        `
+          )
+          .join('')}
+      `;
+    } else {
+      const cells = Array.from({ length: 14 }, (_, i) => {
+        const n = i + 1;
+        const done = n <= state.completedNights;
+        const current = !isFinished && n === curNight;
+        return `<div class="night-cell ${done ? 'is-done' : ''} ${current ? 'is-current' : ''}">N${n}${done ? ' ✓' : ''}</div>`;
+      }).join('');
+
+      const speedOpts = ['15 分鐘內入睡', '約 20–30 分鐘', '聽完中途醒過但極快瞓返'];
+
+      tabHtml = `
+        <h1 class="section-heading">☀️ 朝早醒後補打卡與睡眠紀錄</h1>
+        <p class="hero-desc" style="font-size: 0.8125rem;">夜晚聽完音頻直接瞓覺就得；朝早起身花 5 秒鐘記錄尋晚體感，累積滿 14 晚即解鎖完成獎勵。</p>
+
+        <div class="surface-elevated" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="sub-heading">記錄第 ${curNight} 晚表現</div>
+          <div class="field-label">尋晚聽完導引後入睡速度：</div>
           <div class="state-chips">
-            ${QUIZ_CONTENT.practiceStates
+            ${speedOpts
               .map(
-                (st, idx) => `
-              <button id="chip-state-${idx}" class="state-chip ${state.preState === st ? 'is-active' : ''}" data-prestate="${st}" type="button">${st}</button>
+                (sp) => `
+              <button class="state-chip ${state.morningSpeed === sp ? 'is-active' : ''}" data-speed="${sp}" type="button">${sp}</button>
             `
               )
               .join('')}
           </div>
+
+          <div class="field-label">今朝醒來精神清爽度（1 = 依然頭重，5 = 好精神）：</div>
+          <div class="tri-toggle" style="grid-template-columns: repeat(5, 1fr);">
+            ${[1, 2, 3, 4, 5]
+              .map(
+                (r) => `
+              <button class="tri-btn ${state.morningRefresh === r ? 'is-active' : ''}" data-refresh="${r}" type="button">${r} 分</button>
+            `
+              )
+              .join('')}
+          </div>
+
+          <button id="btn-checkin-morning" class="btn-primary" type="button" ${isFinished ? 'disabled' : ''}>
+            ${isFinished ? '🎉 已完成全部 14 晚伴跑療程！' : `✓ 補打第 ${curNight} 晚完成卡`}
+          </button>
         </div>
-
-        <div class="pacer-stage">
-          <div class="orb-frame">
-            <div class="orb-ring"></div>
-            <div id="breathing-orb" class="orb-core"></div>
-          </div>
-          <div id="pacer-instruction" class="pacer-instruction">
-            ${state.pacerRunning ? '跟住光圈節奏呼吸' : '撳下面「開始引導」即播放音頻與呼吸引導'}
-          </div>
-          <div id="pacer-caption" class="pacer-caption">
-            ${state.pacerRunning ? getActiveScriptCue(session, session.durationSec - state.pacerRemainingSec) : session.summary}
-          </div>
-          <div id="audio-source-badge" class="field-label">
-            ${state.audioSourceMode === 'mp3' ? '🎧 廣東話真人錄音播放中' : '🌊 內置療癒聲頻 ＋ 同步廣東話提詞（上載 MP3 即自動替換）'}
-          </div>
-          <div id="pacer-timer" class="pacer-timer">${mm}:${ss}</div>
-
-          <div class="pacer-controls">
-            <button id="btn-pacer-toggle" class="btn-primary" type="button" style="flex: 2;">
-              ${state.pacerRunning ? '暫停練習' : `▶ 開始 ${Math.round(session.durationSec / 60)} 分鐘引導`}
-            </button>
-            <button id="btn-sos-toggle" class="btn-secondary" type="button" style="flex: 1;">
-              ${state.sosMode ? '返標準睡前版' : '🚨 3AM 急救'}
-            </button>
-          </div>
-        </div>
-
-        <button id="btn-checkin-night" class="btn-primary" type="button" ${isFinished ? 'disabled' : ''}>
-          ${isFinished ? '🎉 已完成全部 14 晚降頻伴跑！' : `✓ 完成第 ${currentNight} 晚練習打卡（眼皮開始重）`}
-        </button>
 
         <div>
           <div class="progress-meta" style="margin-bottom: 8px;">
-            <span>14 晚打卡進度 (${state.completedNights} / 14)</span>
-            <button id="btn-demo-fastforward" class="icon-pill-btn" type="button">⚡ Demo 模擬打爆 14 晚</button>
+            <span>14 晚累計進度 (${state.completedNights} / 14)</span>
+            <button id="btn-demo-fastforward" class="icon-pill-btn" type="button">⚡ Demo 模擬完成 14 晚</button>
           </div>
           <div class="nights-grid">${cells}</div>
         </div>
@@ -728,17 +678,17 @@
             ? `
           <div class="voucher-unlocked">
             <div class="o2o-title">
-              ${isB2B ? `🏆 恭喜！已解鎖 ${state.config.brandName} HK$${state.config.price} 現金券` : '🏆 恭喜完成 14 晚！你嘅深層睡眠穩定度已大幅提升'}
+              ${isB2B ? `🏆 恭喜！已解鎖 ${state.config.brandName} HK$${state.config.price} 現金券` : '🏆 恭喜完成 14 晚睡眠重塑！'}
             </div>
             <div class="o2o-desc">
               ${
                 isB2B
-                  ? `優惠碼 <strong>SHIFT14-${state.config.price}</strong> 已生效！憑此畫面預約「${state.config.upsellTitle}（原價 HK$${state.config.upsellOriginalPrice}）」即減 HK$${state.config.price}。`
-                  : `想保持每晚高質深睡？可選擇續訂「深度睡眠與自律神經調頻庫」（HK$${state.config.renewalPrice}/月，隨時取消），或預約合作物理治療／中醫評估。`
+                  ? `優惠碼 <strong>SHIFT14-${state.config.price}</strong> 已生效！憑此畫面預約「${state.config.upsellTitle}（原價 HK$${state.config.upsellOriginalPrice}）」即全額抵扣 HK$${state.config.price}。`
+                  : `想長期維持深睡？可選擇續訂進階庫（HK$${state.config.renewalPrice}/月，隨時取消），或預約合作專科診所 8 折線下評估。`
               }
             </div>
             <button id="btn-voucher-action" class="btn-primary" type="button">
-              ${isB2B ? `WhatsApp 預約「${state.config.upsellTitle}」` : '領取合作睡前調理專家 8 折券'}
+              ${isB2B ? `WhatsApp 預約「${state.config.upsellTitle}」` : '領取合作專科評估優惠券'}
             </button>
           </div>
         `
@@ -746,13 +696,24 @@
         }
 
         <div class="whatsapp-card">
-          <div class="whatsapp-meta">💬 每晚 22:30 WhatsApp 自動伴跑提醒（預覽效果）</div>
+          <div class="whatsapp-meta">💬 每晚 22:30 WhatsApp 免搵連結自動提醒（預覽）</div>
           <div class="whatsapp-text">
-            「夜晚好！你尋晚揀咗『${state.preState}』後順利完成打卡。今晚 22:30 記得放低手機，撳呢條 4 分鐘連結幫神經落閘 👉 ${window.location.origin === 'null' ? 'https://sleepshift.hk' : window.location.origin}/?paid=1」
+            「夜晚好！今朝見你記錄咗『${state.morningSpeed}（清爽度 ${state.morningRefresh}/5 分）』。今晚臨瞓反轉電話撳呢條連結，合埋眼聽 4 分鐘就得 👉 ${window.location.origin === 'null' ? 'https://sleepshift.hk' : window.location.origin}/?paid=1」
           </div>
         </div>
 
-        <button id="btn-reset-progress" class="btn-secondary" type="button">重設打卡紀錄並返回首頁</button>
+        <button id="btn-reset-progress" class="btn-secondary" type="button">重設所有紀錄並返回首頁</button>
+      `;
+    }
+
+    return `
+      <section class="surface-card" aria-label="閉眼伴跑與朝早追蹤工作台">
+        <div class="sub-tabs" role="tablist">
+          <button class="sub-tab-btn ${state.practiceTab === 'tonight' ? 'is-active' : ''}" data-ptab="tonight" type="button">🌙 今晚閉眼導引</button>
+          <button class="sub-tab-btn ${state.practiceTab === 'syllabus' ? 'is-active' : ''}" data-ptab="syllabus" type="button">📋 14 晚課綱</button>
+          <button class="sub-tab-btn ${state.practiceTab === 'morning' ? 'is-active' : ''}" data-ptab="morning" type="button">☀️ 朝早補打卡</button>
+        </div>
+        ${tabHtml}
       </section>
     `;
   }
@@ -768,84 +729,53 @@
   }
 
   function attachViewListeners() {
-    const startBtn = document.getElementById('btn-start-quiz');
-    if (startBtn) {
-      startBtn.addEventListener('click', () => {
-        state.view = 'quiz';
-        state.quizStep = 0;
-        renderView();
-      });
-    }
+    document.getElementById('btn-start-quiz')?.addEventListener('click', () => {
+      state.view = 'quiz';
+      state.quizStep = 0;
+      renderView();
+    });
 
-    const jumpBtn = document.getElementById('btn-jump-practice');
-    if (jumpBtn) {
-      jumpBtn.addEventListener('click', () => {
-        state.view = 'practice';
-        renderView();
-      });
-    }
+    document.getElementById('btn-jump-practice')?.addEventListener('click', () => {
+      state.view = 'practice';
+      state.practiceTab = 'tonight';
+      renderView();
+    });
 
-    document.querySelectorAll('[data-quiz-pain]').forEach((btn) => {
+    document.querySelectorAll('[data-qstep]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.answers.painIdx = parseInt(btn.getAttribute('data-quiz-pain'), 10);
-        state.quizStep = 1;
+        const s = parseInt(btn.getAttribute('data-qstep'), 10);
+        const i = parseInt(btn.getAttribute('data-qidx'), 10);
+        state.answers[`q${s}`] = i;
+        state.quizStep = s + 1;
         renderView();
       });
     });
 
-    document.querySelectorAll('[data-quiz-trigger]').forEach((btn) => {
+    document.querySelectorAll('[data-chk]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.answers.triggerIdx = parseInt(btn.getAttribute('data-quiz-trigger'), 10);
-        state.quizStep = 2;
+        const [ci, val] = btn.getAttribute('data-chk').split(':').map(Number);
+        state.answers.checks[ci] = val;
         renderView();
       });
     });
 
-    document.querySelectorAll('[data-quiz-failed]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.answers.failedIdx = parseInt(btn.getAttribute('data-quiz-failed'), 10);
-        state.quizStep = 3;
-        renderView();
-      });
+    document.getElementById('chk-pdpo-consent')?.addEventListener('change', (e) => {
+      state.answers.pdpoAccepted = e.target.checked;
+      const sub = document.getElementById('btn-submit-quiz');
+      if (sub) sub.disabled = !state.answers.pdpoAccepted;
     });
 
-    document.querySelectorAll('[data-somatic]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const [qStr, valStr] = btn.getAttribute('data-somatic').split(':');
-        state.answers.somaticScores[parseInt(qStr, 10)] = parseInt(valStr, 10);
-        renderView();
-      });
+    document.getElementById('btn-submit-quiz')?.addEventListener('click', () => {
+      if (!state.answers.pdpoAccepted) return;
+      state.view = 'paywall';
+      renderView();
     });
 
-    const pdpoChk = document.getElementById('chk-pdpo-consent');
-    if (pdpoChk) {
-      pdpoChk.addEventListener('change', (e) => {
-        state.answers.pdpoAccepted = e.target.checked;
-        const submitBtn = document.getElementById('btn-submit-quiz');
-        if (submitBtn) submitBtn.disabled = !state.answers.pdpoAccepted;
-      });
-    }
-
-    const submitQuizBtn = document.getElementById('btn-submit-quiz');
-    if (submitQuizBtn) {
-      submitQuizBtn.addEventListener('click', () => {
-        if (!state.answers.pdpoAccepted) return;
-        state.view = 'paywall';
-        renderView();
-      });
-    }
-
-    const backBtn = document.getElementById('btn-quiz-back');
-    if (backBtn) {
-      backBtn.addEventListener('click', () => {
-        if (state.quizStep > 0) {
-          state.quizStep -= 1;
-        } else {
-          state.view = 'landing';
-        }
-        renderView();
-      });
-    }
+    document.getElementById('btn-quiz-back')?.addEventListener('click', () => {
+      if (state.quizStep > 0) state.quizStep -= 1;
+      else state.view = 'landing';
+      renderView();
+    });
 
     document.querySelectorAll('[data-pay]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -854,144 +784,124 @@
       });
     });
 
-    const unlockBtn = document.getElementById('btn-unlock-demo');
-    if (unlockBtn) {
-      unlockBtn.addEventListener('click', () => {
-        if (LIVE_CHECKOUT_CONFIG.enabled) {
-          if (state.payMethod === 'PayMe' && LIVE_CHECKOUT_CONFIG.paymeLink) {
-            window.location.href = LIVE_CHECKOUT_CONFIG.paymeLink;
-            return;
-          }
-          if (LIVE_CHECKOUT_CONFIG.stripePaymentLink) {
-            window.location.href = LIVE_CHECKOUT_CONFIG.stripePaymentLink;
-            return;
-          }
-        }
-        state.unlocked = true;
-        saveProgress();
-        state.view = 'practice';
-        showToast(`已模擬以 ${state.payMethod} 解鎖第 1 晚練習`);
-        renderView();
-      });
-    }
-
-    const retakeBtn = document.getElementById('btn-retake-quiz');
-    if (retakeBtn) {
-      retakeBtn.addEventListener('click', () => {
-        state.view = 'quiz';
-        state.quizStep = 0;
-        renderView();
-      });
-    }
-
-    document.querySelectorAll('[data-session]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectSession(btn.getAttribute('data-session'));
-      });
-    });
-
-    document.querySelectorAll('[data-prestate]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.preState = btn.getAttribute('data-prestate');
-        renderView();
-      });
-    });
-
-    const pacerToggleBtn = document.getElementById('btn-pacer-toggle');
-    if (pacerToggleBtn) {
-      pacerToggleBtn.addEventListener('click', () => {
-        if (state.pacerRunning) {
-          stopPacer(false);
-          renderView();
-        } else {
-          startPacer();
-        }
-      });
-    }
-
-    const sosToggleBtn = document.getElementById('btn-sos-toggle');
-    if (sosToggleBtn) {
-      sosToggleBtn.addEventListener('click', () => {
-        toggleSosMode();
-      });
-    }
-
-    const muteBtn = document.getElementById('btn-toggle-mute');
-    if (muteBtn) {
-      muteBtn.addEventListener('click', () => {
-        state.audioMuted = !state.audioMuted;
-        if (!state.audioMuted && state.pacerRunning) {
-          initOrResumeSynthAudio();
-        }
-        updateAudioTone(146.8);
-        renderView();
-      });
-    }
-
-    const checkinBtn = document.getElementById('btn-checkin-night');
-    if (checkinBtn) {
-      checkinBtn.addEventListener('click', () => {
-        if (state.completedNights < 14) {
-          state.completedNights += 1;
-          saveProgress();
-          showToast(`完成第 ${state.completedNights} 晚神經降頻打卡！`);
-          renderView();
-        }
-      });
-    }
-
-    const ffBtn = document.getElementById('btn-demo-fastforward');
-    if (ffBtn) {
-      ffBtn.addEventListener('click', () => {
-        state.completedNights = 14;
-        saveProgress();
-        showToast('已模擬完成 14 晚！請查看下方專屬轉化優惠券');
-        renderView();
-      });
-    }
-
-    const voucherBtn = document.getElementById('btn-voucher-action');
-    if (voucherBtn) {
-      voucherBtn.addEventListener('click', () => {
-        if (LIVE_CHECKOUT_CONFIG.enabled && LIVE_CHECKOUT_CONFIG.whatsappBusinessPhone) {
-          const msg = encodeURIComponent(
-            `你好！我已完成 ${state.config.brandName} 14 晚降頻打卡，憑優惠碼 SHIFT14-${state.config.price} 預約「${state.config.upsellTitle || '專業評估'}」。`
-          );
-          window.open(`https://wa.me/${LIVE_CHECKOUT_CONFIG.whatsappBusinessPhone}?text=${msg}`, '_blank');
+    document.getElementById('btn-unlock-demo')?.addEventListener('click', () => {
+      if (LIVE_CHECKOUT_CONFIG.enabled) {
+        if (state.payMethod === 'PayMe' && LIVE_CHECKOUT_CONFIG.paymeLink) {
+          window.location.href = LIVE_CHECKOUT_CONFIG.paymeLink;
           return;
         }
-        showToast('Demo 提示：正式上線將一鍵跳轉 WhatsApp 自動帶入抵扣碼');
-      });
-    }
+        if (LIVE_CHECKOUT_CONFIG.stripePaymentLink) {
+          window.location.href = LIVE_CHECKOUT_CONFIG.stripePaymentLink;
+          return;
+        }
+      }
+      state.unlocked = true;
+      state.view = 'practice';
+      state.practiceTab = 'tonight';
+      saveProgress();
+      showToast('已開通！請先花 10 秒看圖擺位並試音');
+      renderView();
+    });
 
-    const resetBtn = document.getElementById('btn-reset-progress');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        stopPacer(true);
-        state.completedNights = 0;
-        state.unlocked = false;
-        state.sosMode = false;
-        state.activeSessionId = 'day1';
-        document.body.classList.remove('sos-mode');
-        saveProgress();
-        state.view = 'landing';
-        renderHeader();
+    document.getElementById('btn-retake-quiz')?.addEventListener('click', () => {
+      state.view = 'quiz';
+      state.quizStep = 0;
+      renderView();
+    });
+
+    document.querySelectorAll('[data-ptab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.practiceTab = btn.getAttribute('data-ptab');
         renderView();
       });
-    }
-  }
+    });
 
-  function toggleSosMode() {
-    if (state.sosMode) {
-      selectSession('day1');
-    } else {
-      selectSession('sos');
-      state.view = 'practice';
+    document.querySelectorAll('[data-session-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeSessionIndex = parseInt(btn.getAttribute('data-session-idx'), 10);
+        renderView();
+      });
+    });
+
+    document.getElementById('btn-preview-sound')?.addEventListener('click', () => {
+      AUDIO.setOptions({ muted: state.audioMuted, voiceEnabled: state.voiceEnabled });
+      AUDIO.previewSound();
+      showToast('正播放 5 秒聲景及粵語音量示範…');
+    });
+
+    document.getElementById('btn-toggle-voice')?.addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      AUDIO.setOptions({ voiceEnabled: state.voiceEnabled });
       renderView();
-    }
+    });
+
+    document.getElementById('btn-toggle-mute')?.addEventListener('click', () => {
+      state.audioMuted = !state.audioMuted;
+      AUDIO.setOptions({ muted: state.audioMuted });
+      renderView();
+    });
+
+    document.getElementById('btn-start-blackout')?.addEventListener('click', startEyesClosedSession);
+
+    document.querySelectorAll('[data-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.morningSpeed = btn.getAttribute('data-speed');
+        renderView();
+      });
+    });
+
+    document.querySelectorAll('[data-refresh]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.morningRefresh = parseInt(btn.getAttribute('data-refresh'), 10);
+        renderView();
+      });
+    });
+
+    document.getElementById('btn-checkin-morning')?.addEventListener('click', () => {
+      if (state.completedNights < 14) {
+        state.completedNights += 1;
+        state.morningLogs.push({
+          night: state.completedNights,
+          speed: state.morningSpeed,
+          refresh: state.morningRefresh
+        });
+        saveProgress();
+        showToast(`早安！已補打第 ${state.completedNights} 晚睡眠紀錄`);
+        renderView();
+      }
+    });
+
+    document.getElementById('btn-demo-fastforward')?.addEventListener('click', () => {
+      state.completedNights = 14;
+      saveProgress();
+      showToast('已模擬完成 14 晚！請查看下方診所現金抵扣券');
+      renderView();
+    });
+
+    document.getElementById('btn-voucher-action')?.addEventListener('click', () => {
+      if (LIVE_CHECKOUT_CONFIG.enabled && LIVE_CHECKOUT_CONFIG.whatsappBusinessPhone) {
+        const msg = encodeURIComponent(
+          `你好！我已完成 ${state.config.brandName} 14 晚睡眠伴跑，憑優惠碼 SHIFT14-${state.config.price} 預約「${state.config.upsellTitle || '專業評估'}」。`
+        );
+        window.open(`https://wa.me/${LIVE_CHECKOUT_CONFIG.whatsappBusinessPhone}?text=${msg}`, '_blank');
+        return;
+      }
+      showToast('Demo 提示：正式上線將一鍵跳轉 WhatsApp 自動帶入抵扣碼');
+    });
+
+    document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
+      stopSession(true);
+      state.completedNights = 0;
+      state.unlocked = false;
+      state.morningLogs = [];
+      saveProgress();
+      state.view = 'landing';
+      renderHeader();
+      renderView();
+    });
   }
 
-  function attachTopChromeListeners() {
+  function attachGlobalListeners() {
     document.querySelectorAll('[data-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.builderOpen = false;
@@ -999,68 +909,117 @@
       });
     });
 
-    const builderToggle = document.getElementById('btn-toggle-builder');
-    if (builderToggle) {
-      builderToggle.addEventListener('click', () => {
-        state.builderOpen = !state.builderOpen;
-        renderTopBar();
+    document.getElementById('btn-toggle-builder')?.addEventListener('click', () => {
+      state.builderOpen = !state.builderOpen;
+      renderTopBar();
+    });
+
+    const modSelect = document.getElementById('input-custom-modality');
+    if (modSelect) {
+      modSelect.addEventListener('change', () => {
+        const m = modSelect.value;
+        const nameEl = document.getElementById('input-custom-name');
+        const priceEl = document.getElementById('input-custom-price');
+        const upsellEl = document.getElementById('input-custom-upsell');
+        if (m === 'tcm') {
+          if (nameEl) nameEl.value = '和氣堂註冊中醫診所';
+          if (priceEl) priceEl.value = '268';
+          if (upsellEl) upsellEl.value = '註冊中醫初診把脈辨證療程';
+        } else if (m === 'physio') {
+          if (nameEl) nameEl.value = '康健物理治療中心';
+          if (priceEl) priceEl.value = '280';
+          if (upsellEl) upsellEl.value = '1 對 1 頸椎及深層筋膜物理評估';
+        } else {
+          if (nameEl) nameEl.value = '安心睡眠顧問中心';
+          if (priceEl) priceEl.value = '238';
+          if (upsellEl) upsellEl.value = '1 對 1 深度失眠認知行為諮詢';
+        }
+        const prev = document.getElementById('url-preview');
+        if (prev) prev.textContent = buildCustomDemoUrl();
       });
     }
 
     ['input-custom-name', 'input-custom-price', 'input-custom-upsell'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.addEventListener('input', () => {
-          const urlPreview = document.getElementById('url-preview');
-          if (urlPreview) urlPreview.textContent = buildCustomDemoUrl();
+      document.getElementById(id)?.addEventListener('input', () => {
+        const prev = document.getElementById('url-preview');
+        if (prev) prev.textContent = buildCustomDemoUrl();
+      });
+    });
+
+    document.getElementById('btn-apply-custom')?.addEventListener('click', () => {
+      const m = document.getElementById('input-custom-modality')?.value || 'tcm';
+      const n = document.getElementById('input-custom-name')?.value.trim() || '和氣堂註冊中醫診所';
+      const p = parseInt(document.getElementById('input-custom-price')?.value, 10) || 268;
+      const u = document.getElementById('input-custom-upsell')?.value.trim() || '註冊中醫初診把脈辨證療程';
+
+      const base = BRAND_PRESETS[m] || BRAND_PRESETS.tcm;
+      state.config = Object.assign({}, base, {
+        modality: m,
+        mode: 'b2b',
+        brandName: n,
+        expertTitle: `${n}・專科團隊主理`,
+        price: p,
+        upsellTitle: u
+      });
+      state.answers = { q0: null, q1: null, q2: null, checks: [1, 1, 0], pdpoAccepted: false };
+      state.quizStep = 0;
+      state.activeSessionIndex = 0;
+      state.view = 'landing';
+      renderTopBar();
+      renderHeader();
+      renderView();
+      showToast(`已切換「${MODALITIES[m].shortName}」白標：${n}`);
+    });
+
+    document.getElementById('btn-copy-custom-url')?.addEventListener('click', () => {
+      const url = buildCustomDemoUrl();
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast('已複製該專科純淨白標 Link（含 &hidebar=1）！');
         });
+      } else {
+        showToast('請複製上方連結即可發送！');
       }
     });
 
-    const applyCustomBtn = document.getElementById('btn-apply-custom');
-    if (applyCustomBtn) {
-      applyCustomBtn.addEventListener('click', () => {
-        const nameVal = document.getElementById('input-custom-name').value.trim() || '陳志明物理治療中心';
-        const priceVal = parseInt(document.getElementById('input-custom-price').value, 10) || 280;
-        const upsellVal = document.getElementById('input-custom-upsell').value.trim() || '1 對 1 頸椎及自律神經評估';
+    // Header 3AM SOS jumps directly into active modality's SOS session prep
+    document.getElementById('btn-header-sos')?.addEventListener('click', () => {
+      const mod = getModality();
+      state.activeSessionIndex = mod.sessions.length - 1;
+      state.view = 'practice';
+      state.practiceTab = 'tonight';
+      renderView();
+      showToast('已切至專科夜間急救：請撳開始進入純黑模式');
+    });
 
-        state.config = Object.assign({}, BRAND_PRESETS.physio, {
-          brandName: nameVal,
-          expertTitle: `${nameVal} 專業團隊主理`,
-          price: priceVal,
-          upsellTitle: upsellVal
-        });
-        renderTopBar();
-        renderHeader();
+    // Double-Tap Blackout Curtain protection (prevents accidental bright wakeup on pillow!)
+    document.getElementById('blackout-curtain')?.addEventListener('click', () => {
+      const now = Date.now();
+      const exitHint = document.getElementById('blackout-exit-hint');
+      if (now - state.lastTapMs < 480) {
+        stopSession(true);
+        state.lastTapMs = 0;
         renderView();
-        showToast(`已即時套用「${nameVal}」白標 Demo`);
-      });
-    }
-
-    const copyUrlBtn = document.getElementById('btn-copy-custom-url');
-    if (copyUrlBtn) {
-      copyUrlBtn.addEventListener('click', () => {
-        const url = buildCustomDemoUrl();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(() => {
-            showToast('已複製純淨客戶專屬 Demo Link（含 &hidebar=1）！');
-          });
-        } else {
-          showToast('請複製上方預覽列連結即可發送！');
+      } else {
+        state.lastTapMs = now;
+        if (exitHint) {
+          exitHint.textContent = '請於半秒內再輕點多一下，先會退出純黑模式';
+          exitHint.style.opacity = '1';
+          window.setTimeout(() => {
+            if (exitHint) {
+              exitHint.textContent = '連點螢幕兩下可返回畫面（防枕頭誤觸）';
+              exitHint.style.opacity = '0.65';
+            }
+          }, 1500);
         }
-      });
-    }
-
-    const headerSos = document.getElementById('btn-header-sos');
-    if (headerSos) {
-      headerSos.addEventListener('click', toggleSosMode);
-    }
+      }
+    });
   }
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Silent fallback in non-HTTPS contexts
+        // Silent ignore
       });
     }
   }
@@ -1070,15 +1029,16 @@
     if (resolved.paidReturn) {
       state.unlocked = true;
       state.view = 'practice';
+      state.practiceTab = 'tonight';
       saveProgress();
     }
-    attachTopChromeListeners();
+    attachGlobalListeners();
     renderTopBar();
     renderHeader();
     renderView();
     registerServiceWorker();
     if (resolved.paidReturn) {
-      showToast('付款成功！已即時為你解鎖 14 晚練習');
+      showToast('付款成功！已為你解鎖 14 晚閉眼伴跑系統');
     }
   });
 })();
